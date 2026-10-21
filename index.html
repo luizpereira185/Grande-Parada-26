@@ -8,13 +8,14 @@
 <style>
 :root{
   --bg:#f2f4f7; --fg:#1a1d23; --card:#ffffff; --muted:#6b7280; --border:#e2e5ea;
-  --accent:#2563eb; --planned:#94a3b8; --actual:#16a34a; --warn:#f59e0b;
+  --accent:#1c3f94; --brand:#1c3f94; --planned:#94a3b8; --actual:#f5a01a; --warn:#f59e0b;
+  --dsm-cyan:#1ea7e1; --dsm-blue:#1c3f94; --dsm-orange:#f5a01a; --dsm-green:#5bb947; --dsm-purple:#8a3f97;
   box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
 @media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){--bg:#14161a;--fg:#e8eaed;--card:#1d2026;--muted:#9aa0a8;--border:#2b2f37;--planned:#556070;--actual:#22c55e;}
+  :root:not([data-theme="light"]){--bg:#14161a;--fg:#e8eaed;--card:#1d2026;--muted:#9aa0a8;--border:#2b2f37;--planned:#556070;--actual:#f5a01a;--accent:#1ea7e1;--brand:#5bc0f0;}
 }
-:root[data-theme="dark"]{--bg:#14161a;--fg:#e8eaed;--card:#1d2026;--muted:#9aa0a8;--border:#2b2f37;--planned:#556070;--actual:#22c55e;}
+:root[data-theme="dark"]{--bg:#14161a;--fg:#e8eaed;--card:#1d2026;--muted:#9aa0a8;--border:#2b2f37;--planned:#556070;--actual:#f5a01a;--accent:#1ea7e1;--brand:#5bc0f0;}
 *{box-sizing:border-box}
 html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
 body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:14px}
@@ -60,13 +61,49 @@ button.primary{background:var(--accent);color:#fff;border:none;border-radius:8px
 button.primary:disabled{opacity:.6}
 #list{padding-bottom:20px}
 .count{color:var(--muted);font-size:11px;margin:4px 0 8px}
+
+header{padding-bottom:14px}
+header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:4px;background:linear-gradient(90deg,var(--dsm-cyan) 0 25%,var(--dsm-blue) 25% 50%,var(--dsm-orange) 50% 75%,var(--dsm-green) 75% 100%)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .logo{height:38px;width:auto;display:block}
+.brand .logoTxt{display:none;font-weight:800;font-size:26px;letter-spacing:1px;color:var(--brand)}
+h1{color:var(--brand)}
+.card{border-top:3px solid var(--dsm-cyan)}
+.card:nth-child(4n+2){border-top-color:var(--dsm-orange)}
+.card:nth-child(4n+3){border-top-color:var(--dsm-green)}
+.card:nth-child(4n+4){border-top-color:var(--dsm-purple)}
+.card b{color:var(--brand)}
+.row{border-left:3px solid var(--dsm-cyan)}
+.row .name{white-space:normal;overflow:visible}
+.row .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:3px}
+.row .meta .tag{margin-right:0}
+select.mini{height:24px;font-size:11px;padding:0 4px;border-radius:6px}
+input[type=text].mini{flex:none;min-width:0;width:110px;height:24px;font-size:11px;padding:0 6px;border-radius:6px}
+.report-box{flex-wrap:wrap}
+button.primary.add{background:var(--dsm-green);color:#10260a}
+button.primary.del{background:transparent;color:#c0392b;border:1px solid #c0392b}
+button.primary.del.on{background:#c0392b;color:#fff}
+button.rmBtn{background:#c0392b;color:#fff;border:none;border-radius:6px;padding:5px 9px;font-size:11px;cursor:pointer;flex-shrink:0}
+dialog{background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:12px;padding:16px 18px;width:min(440px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{font-size:16px;margin:0 0 6px;color:var(--brand)}
+dialog label{display:block;font-size:11.5px;margin:9px 0 0;color:var(--muted)}
+dialog label input,dialog label select{display:block;width:100%;min-width:0;height:36px;margin-top:3px;font-size:13px}
+.dlgBtns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+button.primary.sec{background:transparent;color:var(--fg);border:1px solid var(--border)}
 </style>
 </head>
 <body>
 <header>
   <div class="wrap" style="padding:0">
-    <h1>🛠️ Parada Anual de Manutenção 26/27</h1>
-    <div class="sub">28/12/2026 a 11/01/2027 · 700 atividades · 3 líderes · 8 setores (dados de exemplo)</div>
+    <div class="brand">
+      <img class="logo" src="logo-dsm.png" alt="DSM" onerror="this.style.display='none';document.getElementById('logoTxt').style.display='block'">
+      <span class="logoTxt" id="logoTxt">DSM</span>
+      <div>
+        <h1>Parada Anual de Manutenção 26/27</h1>
+        <div class="sub"><span id="subInfo"></span></div>
+      </div>
+    </div>
   </div>
 </header>
 <div class="wrap">
@@ -79,7 +116,7 @@ button.primary:disabled{opacity:.6}
       <div class="legend"><span><i style="background:var(--planned)"></i>Planejado</span><span><i style="background:var(--actual)"></i>Real</span></div>
     </div>
     <div class="chartbox">
-      <h3>Curva S por Setor
+      <h3>Curva S por Área
         <select id="setorChartSel"></select>
       </h3>
       <svg id="chartSetor" viewBox="0 0 600 200"></svg>
@@ -92,53 +129,230 @@ button.primary:disabled{opacity:.6}
   </div>
   <div class="controls">
     <select id="setorFiltro"></select>
-    <input type="text" id="busca" placeholder="🔎 Pesquisar atividades por nome, setor, líder ou palavra-chave..." aria-label="Pesquisar atividades">
+    <input type="text" id="busca" placeholder="🔎 Pesquisar por TAG, descrição, área, líder ou palavra-chave..." aria-label="Pesquisar atividades">
   </div>
   <div class="actions">
     <div class="count" id="count"></div>
   </div>
   <div class="report-box">
+    <button class="primary add" id="addBtn">➕ Cadastrar atividade</button>
+    <button class="primary del" id="delBtn">🗑️ Retirar atividade</button>
     <button class="primary" id="relatorioBtn">🖨️ Gerar PDF do relatório</button>
   </div>
 
   <div id="list"></div>
 </div>
 
+<datalist id="dlLideres"></datalist><datalist id="dlAreas"></datalist>
+<dialog id="dlgAdd">
+  <form id="formAdd" method="dialog">
+    <h2>➕ Cadastrar atividade</h2>
+    <label>Descrição *<input type="text" id="fDesc" required placeholder="Ex.: BALANÇA REATOR 9"></label>
+    <label>TAG<input type="text" id="fTag" placeholder="Ex.: WIT-53102M-01"></label>
+    <label>Tipo<select id="fTipo"><option>Balança</option><option>Peso padrão</option></select></label>
+    <label>Área<input type="text" id="fArea" list="dlAreas" placeholder="Ex.: Reatores"></label>
+    <label>Líder<input type="text" id="fLider" list="dlLideres" placeholder="A definir"></label>
+    <label>Dia programado<select id="fDia"></select></label>
+    <div class="dlgBtns">
+      <button type="button" class="primary sec" id="fCancel">Cancelar</button>
+      <button type="submit" class="primary">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
-const TOTAL=700, DIAS=15;
+const DIAS=15;
 const START=new Date(2026,11,28);
-const SETORES=["Mecânica","Elétrica","Instrumentação","Processo","Civil","Segurança","Utilidades","Tubulação"];
-const LIDERES=["Líder A","Líder B","Líder C"];
-const VERBOS=["Inspeção","Lubrificação","Substituição de componente","Calibração","Reaperto","Limpeza","Troca de vedação","Verificação","Alinhamento","Teste funcional"];
-
+let SETORES=[], LIDERES=[];
 function smoothstep(t){return t*t*(3-2*t);}
+function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function mkNome(tag,desc){
+  tag=(tag||'').trim(); desc=(desc||'').trim();
+  if(!tag||tag==='-') return desc;
+  if(/^\d+$/.test(tag)) return desc+' (nº '+tag+')';
+  return tag+' - '+desc;
+}
+function diaOpts(sel){let h='';for(let d=1;d<=DIAS;d++)h+=`<option value="${d}"${d===sel?' selected':''}>Dia ${d}</option>`;return h;}
 
-let atividades=[];
-for(let i=1;i<=TOTAL;i++){
-  const t=i/TOTAL;
+// Lista de calibração: [TAG, descrição, tipo, área]
+const SEED=[
+["AMB-01", "BALANÇA DO AMBULATORIO - 200 kg", "Balança", "Ambulatório"],
+["AMB-02", "BALANÇA DO AMBULATORIO - 200 kg", "Balança", "Ambulatório"],
+["BBFS-01", "BALANÇA DA ESTAÇÃO DE BIG BAG FILLING STATION CAPACIDADE:2000 KG", "Balança", "Big Bag"],
+["CAR-08", "BALANÇA REATORES / TANQUE 2", "Balança", "Reatores"],
+["BL-55405A-02", "CONJUNTO DE CALIBRAÇÃO DE PESO ENSACADEIRA - A02 PAYPER MISTURA 04", "Peso padrão", "Pesos padrão"],
+["BL-55405A-03", "CONJUNTO DE CALIBRAÇÃO DE PESO ENSACADEIRA - A03 PAYPER MISTURA 04", "Peso padrão", "Pesos padrão"],
+["BL-55405A-01", "CONJUNTO DE CALIBRAÇÃO DE PESO ENSACADEIRA - A01 PAYPER MISTURA 04", "Peso padrão", "Pesos padrão"],
+["CAR-10", "BALANÇA SALA MICRO PESAGEM DO PREMIX", "Balança", "Premix"],
+["BL-55405A-04", "CONJUNTO DE CALIBRAÇÃO DE PESO ENSACADEIRA - A04 PAYPER MISTURA 04", "Peso padrão", "Pesos padrão"],
+["BL-55405B-01", "CONJUNTO DE CALIBRAÇÃO DE PESO ENSACADEIRA - B01 PAYPER MISTURA 04", "Peso padrão", "Pesos padrão"],
+["BL-55405B-02", "CONJUNTO DE CALIBRAÇÃO DE PESO ENSACADEIRA - B02 PAYPER MISTURA 04", "Peso padrão", "Pesos padrão"],
+["BL-55405B-03", "CONJUNTO DE CALIBRAÇÃO DE PESO ENSACADEIRA - B03 PAYPER MISTURA 04", "Peso padrão", "Pesos padrão"],
+["BL-55405B-04", "CONJUNTO DE CALIBRAÇÃO DE PESO ENSACADEIRA - B04 PAYPER MISTURA 04", "Peso padrão", "Pesos padrão"],
+["CAR-07", "BALANÇA REATORES / TANQUE 1", "Balança", "Reatores"],
+["CAR-09", "BALANÇA TANQUE DO REATOR 3 ( serie 11ceba)", "Balança", "Reatores"],
+["MP-702", "BALANÇA MISTURA 04", "Balança", "Mistura"],
+["WIT-53102F-01", "BALANÇA REATOR 3", "Balança", "Reatores"],
+["CAR-11", "BALANÇA 19BA24 BALANÇA DE SOLUÇÃO FORBERG 01 DE TM (TQ-03)", "Balança", "TM Forberg"],
+["CAR-12", "BALANÇA 19BA09 - BALANÇA MOEGA DE CAULIM", "Balança", "TM Forberg"],
+["CAR-15", "BALANÇA 19BA28 - BALANÇA DE SOLUÇÃO FORBERG 02 DE TM (TQ-04) - série 1255DA", "Balança", "TM Forberg"],
+["CAR-16", "BALANÇA T-03 DO TM FORBERG", "Balança", "TM Forberg"],
+["CAR-17", "BALANÇA DE PESAGEM", "Balança", "Outros"],
+["CAR-18", "BALANÇA DE PESAGEM", "Balança", "Outros"],
+["CAR-20", "BALANÇA DE PESAGEM TAMBORES DE SOLUÇÃO (TWEEN) REATORES TM - CAPACIDADE: 2000KG", "Balança", "TM Forberg"],
+["CONF-M3", "BALANÇA BALANÇA DE CONFERÊNCIA PAYPER MISTURA 3 CAPACIDADE:180 KG", "Balança", "Ensacadeiras"],
+["FOS-01", "BALANÇA REATOR 1", "Balança", "Reatores"],
+["FOS-08", "BALANÇA REATOR 8", "Balança", "Reatores"],
+["FOS-10", "BALANÇA REATOR 2", "Balança", "Reatores"],
+["MIS-11", "BALANÇA BALANÇA DE CONFERÊNCIA MISTURA 02", "Balança", "Mistura"],
+["MIS-13", "BALANÇA BALANÇA DE CONFERÊNCIA MISTURA 04 LADO A", "Balança", "Mistura"],
+["MIS-15", "BALANÇA BALANÇA DE CONFERÊNCIA MISTURA 04 (LADO B) - série 11F151/ 127815", "Balança", "Mistura"],
+["MIS-16", "BALANÇA DE PESAGEM DA MISTURA 04/ SÉRIE 10643/23", "Balança", "Mistura"],
+["MP-701", "BALANÇA MISTURA 04", "Balança", "Mistura"],
+["WIT-53102G-01", "BALANÇA REATOR 5", "Balança", "Reatores"],
+["MP-703", "BALANÇA MISTURA 04", "Balança", "Mistura"],
+["MP-704", "BALANÇA MISTURA 04", "Balança", "Mistura"],
+["POL-03", "BALANÇA POLIVITAMINICO", "Balança", "Polivitamínico"],
+["POL-04", "BALANÇA POLIVITAMINICO", "Balança", "Polivitamínico"],
+["POL-05", "BALANÇA DE CONFERENCIA DA ENSACADEIRA HAVER POLIVITAMINICO - 125 kg", "Balança", "Polivitamínico"],
+["POL-06", "BALANÇA ENSACADEIRA DO POLIVITAMINICO", "Balança", "Polivitamínico"],
+["POL-07", "BALANÇA ENSACADEIRA DO POLIVITAMINICO", "Balança", "Polivitamínico"],
+["POL-11", "BALANÇA POLIVITAMINICO 02 (4º ANDAR)", "Balança", "Polivitamínico"],
+["POL-12", "BALANÇA POLIVITAMINICO 03 (4º ANDAR)", "Balança", "Polivitamínico"],
+["POL-13", "BALANÇA POLIVITAMINICO 01 (4º ANDAR)", "Balança", "Polivitamínico"],
+["POL-14", "BALANÇA POLIVITAMINICO (3º ANDAR)", "Balança", "Polivitamínico"],
+["POL-15", "BALANÇA SALA \"IN65\" - POLIVITAMINICO", "Balança", "Polivitamínico"],
+["PRE-01", "BALANÇA SALA MICRO PESAGEM DO PREMIX CAPACIDADE: 200 KG", "Balança", "Premix"],
+["PRE-02", "BALANÇA SILO", "Balança", "Premix"],
+["PRE-03", "BALANÇA SILO", "Balança", "Premix"],
+["PRE-06", "BALANÇA PREMIX", "Balança", "Premix"],
+["REF-01", "BALANÇA DE PESAGEM REFEITÓRIO - CAPACIDADE: 200KG", "Balança", "Refeitório"],
+["RESERVA", "BALANÇA RESERVA SALA CARROSEL POLIVITAMINICOS - CAPACIDADE: 100KG", "Balança", "Polivitamínico"],
+["WI-54319C-01", "BALANÇA DA ESTAÇÃO DE BIG BAG FILLING STATION", "Balança", "Big Bag"],
+["WI-54319C-02", "BALANÇA DA ESTAÇÃO DE BIG BAG FILLING STATION", "Balança", "Big Bag"],
+["WIT 22201-A-01", "BALANÇA WIT 22201-A - 2000 kg", "Balança", "Outros"],
+["WIT-21108F", "BALANÇA DE PESAGEM ENSAQUE", "Balança", "Outros"],
+["WIT-21502C-01", "BALANÇA DE PESAGEM DO SILO SI-21108B - CALCITA - 700 kg", "Balança", "Outros"],
+["WIT-21506I-01", "BALANÇA DE PESAGEM CARREGAMENTO DE BIG BAG", "Balança", "Big Bag"],
+["WIT-53102H-01", "BALANÇA REATOR 7 - série 11CE72", "Balança", "Reatores"],
+["BLN-07", "BALANÇA ANALITICA (6200KG)", "Balança", "Laboratório"],
+["WIT-53102I-01", "BALANÇA REATOR 1", "Balança", "Reatores"],
+["WIT-53102J-01", "BALANÇA REATOR 3", "Balança", "Reatores"],
+["WIT-53102K-01", "BALANÇA REATOR 5", "Balança", "Reatores"],
+["WIT-53102L-01", "BALANÇA REATOR 7", "Balança", "Reatores"],
+["WIT-53106C-01", "BALANÇA REATOR 2", "Balança", "Reatores"],
+["WIT-53106D-01", "BALANÇA REATOR 4", "Balança", "Reatores"],
+["WIT-53106E-01", "BALANÇA REATOR 6", "Balança", "Reatores"],
+["WIT-53106J-01", "BALANÇA REATOR 4", "Balança", "Reatores"],
+["WIT-53106K-01", "BALANÇA REATOR 6", "Balança", "Reatores"],
+["WIT-53106L-01", "BALANÇA REATOR 8", "Balança", "Reatores"],
+["WIT-55102A-01", "BALANÇA MISTURA 1", "Balança", "Mistura"],
+["WIT-55102B-01", "BALANÇA MISTURA 1", "Balança", "Mistura"],
+["WIT-55102C-01", "BALANÇA 19 - MISTURA 01", "Balança", "Mistura"],
+["WIT-53302E-01", "BALANÇA PESAGEM DE BAGS DO FOSFATO.", "Balança", "Fosfato"],
+["WIT-55105C-01", "BALANÇA ENSACADEIRA 03", "Balança", "Ensacadeiras"],
+["WIT-55105E-01", "BALANÇA ENSACADEIRA 05", "Balança", "Ensacadeiras"],
+["WIT-55202A-01", "BALANÇA 03 - MISTURA 02", "Balança", "Mistura"],
+["WIT-55105A-01", "BALANÇA ENSACADEIRA 01", "Balança", "Ensacadeiras"],
+["WIT-55105B-01", "BALANÇA ENSACADEIRA 02", "Balança", "Ensacadeiras"],
+["WIT-55202B-01", "BALANÇA 01 MISTURA 2", "Balança", "Mistura"],
+["WIT-55105D-01", "BALANÇA ENSACADEIRA 04", "Balança", "Ensacadeiras"],
+["WIT-55202C-01", "BALANÇA 02 MISTURA 2", "Balança", "Mistura"],
+["BLN-01", "BALANÇA (MÁX. 100KG)", "Balança", "Laboratório"],
+["BLN-02", "BALANÇA ANALITICA (220G - 0,0001G)", "Balança", "Laboratório"],
+["BLN-03", "BALANÇA ANALITICA (220G - 0,0001G)", "Balança", "Laboratório"],
+["BLN-05", "BALANÇA ANALITICA (MAX:220G MIN: 10MG)", "Balança", "Laboratório"],
+["BLN-06", "BALANÇA SEMI ANALITICA (3100G-0,01G)", "Balança", "Laboratório"],
+["WIT-55105F-01", "BALANÇA ENSACADEIRA 06", "Balança", "Ensacadeiras"],
+["WIT-55302A-01", "BALANÇA 02 - Mistura 03", "Balança", "Mistura"],
+["WIT-55302B-01", "BALANÇA 01 - Mistura 03", "Balança", "Mistura"],
+["WIT-55302C-01", "BALANÇA 03 - Mistura 03", "Balança", "Mistura"],
+["WIT-55402A-01", "BALANÇA MISTURA 04", "Balança", "Mistura"],
+["1", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["2", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["3", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["17", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["18", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["22", "PESO PADRÃO 10KG", "Peso padrão", "Pesos padrão"],
+["23", "PESO PADRÃO 10KG", "Peso padrão", "Pesos padrão"],
+["24", "PESO PADRÃO 10KG", "Peso padrão", "Pesos padrão"],
+["25", "PESO PADRÃO 10KG", "Peso padrão", "Pesos padrão"],
+["26", "PESO PADRÃO 10KG", "Peso padrão", "Pesos padrão"],
+["27", "PESO PADRÃO 10KG", "Peso padrão", "Pesos padrão"],
+["28", "PESO PADRÃO 10KG", "Peso padrão", "Pesos padrão"],
+["29", "PESO PADRÃO 10KG", "Peso padrão", "Pesos padrão"],
+["15", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["16", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["4", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["20", "PESO PADRÃO 10KG", "Peso padrão", "Pesos padrão"],
+["21", "PESO PADRÃO 10KG", "Peso padrão", "Pesos padrão"],
+["5", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["6", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["7", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["-", "PESO PADRÃO 500G", "Peso padrão", "Pesos padrão"],
+["-", "PESO PADRÃO 1KG", "Peso padrão", "Pesos padrão"],
+["-", "PESO PADRÃO 5KG", "Peso padrão", "Pesos padrão"],
+["30", "PESO PADRÃO 10KG", "Peso padrão", "Pesos padrão"],
+["31", "PESO PADRÃO 10KG", "Peso padrão", "Pesos padrão"],
+["8", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["9", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["10", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["PP-02", "Peso Padrão (10g)", "Peso padrão", "Pesos padrão"],
+["PP-03", "Peso Padrão 2kg Marca: Quanto Brasil Modelo:M1 Nº de série:7711", "Peso padrão", "Pesos padrão"],
+["PP-05", "Peso Padrão (0,500g)", "Peso padrão", "Pesos padrão"],
+["11", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["12", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["13", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["14", "PESO PADRÃO 20KG", "Peso padrão", "Pesos padrão"],
+["19", "PESO PADRÃO 10KG", "Peso padrão", "Pesos padrão"],
+["PP-06", "Peso Padrão (1g)", "Peso padrão", "Pesos padrão"],
+["PP-07", "Peso Padrão (5g)", "Peso padrão", "Pesos padrão"],
+["PP-08", "Peso Padrão (50g)", "Peso padrão", "Pesos padrão"],
+["PP-09", "Peso Padrão (100g)", "Peso padrão", "Pesos padrão"],
+["PSP-01", "PESO PADRÃO CX C/ 05 PESOS (1MG, 10MG, 50MG, 100MG, 500MG)", "Peso padrão", "Pesos padrão"],
+["PSP-02", "PESO PADRÃO CX C/ 11 PESOS E 1 PINÇA (1G, 2G, 2G, 5G,1OG, 20G, 20, 50G, 100G, 200G, 200G,)", "Peso padrão", "Pesos padrão"],
+["PP-04", "Peso Padrão Marca: Mettler (200g)", "Peso padrão", "Pesos padrão"],
+["PP-10", "Peso Padrão (1000g)", "Peso padrão", "Pesos padrão"]
+];
+
+let atividades=SEED.map((r,i)=>{
+  const t=(i+1)/SEED.length;
   const dia=Math.max(1,Math.min(DIAS,Math.round(1+(DIAS-1)*smoothstep(t))));
-  const setor=SETORES[(i*37+13)%8];
-  const lider=LIDERES[(i*13+5)%3];
-  const verbo=VERBOS[(i*7+3)%VERBOS.length];
-  atividades.push({id:i,nome:`Atividade ${String(i).padStart(4,'0')} - ${verbo} (${setor})`,setor,lider,dia,pct:0,obs:"",acao:"",foto:null});
+  return {id:'S'+String(i+1).padStart(3,'0'),tag:r[0],tipo:r[2],setor:r[3],lider:'A definir',dia,
+          nome:mkNome(r[0],r[1]),pct:0,obs:'',acao:'',foto:null,removida:false};
+});
+let removidas=[];
+
+const KEY='parada2627_calibracao';
+let progresso={};
+try{ progresso=JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){ progresso={}; }
+Object.keys(progresso).forEach(id=>{
+  const p=progresso[id]||{};
+  let a=atividades.find(x=>x.id===id);
+  if(!a){
+    if(!p.nome) return;
+    a={id,tag:'',tipo:'Balança',setor:'Outros',lider:'A definir',dia:1,nome:'',pct:0,obs:'',acao:'',foto:null,removida:false};
+    atividades.push(a);
+  }
+  ['pct','obs','acao','foto','nome','tag','tipo','setor','lider','dia','removida'].forEach(k=>{ if(p[k]!==undefined) a[k]=p[k]; });
+});
+removidas=atividades.filter(a=>a.removida);
+atividades=atividades.filter(a=>!a.removida);
+
+function recalcListas(){
+  const ord=(x,y)=>x.localeCompare(y,'pt-BR');
+  SETORES=[...new Set(atividades.map(a=>a.setor))].sort(ord);
+  LIDERES=[...new Set(atividades.map(a=>a.lider))].sort(ord);
 }
 
-let progresso={};
-try{ progresso=JSON.parse(localStorage.getItem('parada2627_progresso')||'{}'); }catch(e){ progresso={}; }
-atividades.forEach(a=>{
-  const p=progresso[a.id];
-  if(p!==undefined){
-    a.pct = typeof p==='object' ? (p.pct||0) : p;
-    a.obs = (typeof p==='object' && p.obs) ? p.obs : "";
-    a.foto = (typeof p==='object' && p.foto) ? p.foto : null;
-    a.acao = (typeof p==='object' && p.acao) ? p.acao : "";
-  }
-});
+function campos(a){
+  return {pct:a.pct,obs:a.obs,acao:a.acao,foto:a.foto,nome:a.nome,tag:a.tag,tipo:a.tipo,setor:a.setor,lider:a.lider,dia:a.dia,removida:!!a.removida};
+}
 
 function salvar(){
   try{
-    const obj={}; atividades.forEach(a=>obj[a.id]={pct:a.pct,obs:a.obs,acao:a.acao,foto:a.foto});
-    localStorage.setItem('parada2627_progresso',JSON.stringify(obj));
+    const obj={}; atividades.concat(removidas).forEach(a=>obj[a.id]=campos(a));
+    localStorage.setItem(KEY,JSON.stringify(obj));
   }catch(e){
     if(!window.__avisoStorage){
       window.__avisoStorage=true;
@@ -150,23 +364,32 @@ function salvar(){
 let filtroLider="Todos", filtroSetor="Todos", busca="";
 
 function popularSelects(){
+  if(filtroSetor!=="Todos" && !SETORES.includes(filtroSetor)) filtroSetor="Todos";
+  if(filtroLider!=="Todos" && !LIDERES.includes(filtroLider)) filtroLider="Todos";
+
   const selFiltro=document.getElementById('setorFiltro');
-  selFiltro.innerHTML='<option>Todos</option>'+SETORES.map(s=>`<option>${s}</option>`).join('');
+  selFiltro.innerHTML='<option>Todos</option>'+SETORES.map(x=>`<option>${esc(x)}</option>`).join('');
+  selFiltro.value=filtroSetor;
   selFiltro.onchange=()=>{filtroSetor=selFiltro.value; renderLista();};
 
   const selChart=document.getElementById('setorChartSel');
-  selChart.innerHTML='<option>Geral</option>'+SETORES.map(s=>`<option>${s}</option>`).join('');
+  const prev=selChart.value||'Geral';
+  selChart.innerHTML='<option>Geral</option>'+SETORES.map(x=>`<option>${esc(x)}</option>`).join('');
+  selChart.value=(prev==='Geral'||SETORES.includes(prev))?prev:'Geral';
   selChart.onchange=()=>desenharSetorChart(selChart.value);
 
   const tabs=document.getElementById('tabsLider');
   const opts=["Todos",...LIDERES];
-  tabs.innerHTML=opts.map(l=>`<div class="tab ${l===filtroLider?'active':''}" data-l="${l}">${l}</div>`).join('');
+  tabs.innerHTML=opts.map(l=>`<div class="tab ${l===filtroLider?'active':''}" data-l="${esc(l)}">${esc(l)}</div>`).join('');
   tabs.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
     filtroLider=t.dataset.l;
     tabs.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
     t.classList.add('active');
     renderLista();
   });
+
+  document.getElementById('dlLideres').innerHTML=LIDERES.map(x=>`<option value="${esc(x)}">`).join('');
+  document.getElementById('dlAreas').innerHTML=SETORES.map(x=>`<option value="${esc(x)}">`).join('');
 
   document.getElementById('busca').oninput=(e)=>{busca=e.target.value.toLowerCase(); renderLista();};
   document.getElementById('relatorioBtn').onclick=gerarRelatorioPDF;
@@ -176,42 +399,49 @@ function filtrados(){
   return atividades.filter(a=>
     (filtroLider==="Todos"||a.lider===filtroLider) &&
     (filtroSetor==="Todos"||a.setor===filtroSetor) &&
-    (busca===""||[a.nome,a.setor,a.lider,a.id,String(a.dia),a.obs,a.acao].join(" ").toLowerCase().includes(busca))
+    (busca===""||[a.nome,a.tag,a.tipo,a.setor,a.lider,String(a.dia),a.obs,a.acao].join(" ").toLowerCase().includes(busca))
   );
 }
 
+let modoRetirar=false;
+
 function renderLista(){
   const arr=filtrados();
-  document.getElementById('count').textContent=`${arr.length} atividades exibidas`;
+  document.getElementById('count').textContent=`${arr.length} de ${atividades.length} itens exibidos`;
   document.getElementById('list').innerHTML=arr.map(a=>`
-    <div class="row" data-id="${a.id}">
+    <div class="row" data-id="${esc(a.id)}">
       <div class="rowtop">
         <div class="info">
-          <div class="name">${a.nome}</div>
-          <div class="meta"><span class="tag">${a.lider}</span><span class="tag">${a.setor}</span>Dia ${a.dia}</div>
+          <div class="name">${esc(a.nome)}</div>
+          <div class="meta">
+            <span class="tag">${esc(a.tipo)}</span><span class="tag">${esc(a.setor)}</span>
+            <select class="mini" data-diaid="${esc(a.id)}" aria-label="Dia programado">${diaOpts(a.dia)}</select>
+            <input type="text" class="mini" list="dlLideres" data-liderid="${esc(a.id)}" value="${esc(a.lider)}" placeholder="Líder" aria-label="Líder">
+          </div>
         </div>
-        <input type="range" min="0" max="100" value="${a.pct}" data-id="${a.id}">
-        <div class="pct" data-pctfor="${a.id}">${a.pct}%</div>
+        <input type="range" min="0" max="100" value="${a.pct}" data-id="${esc(a.id)}">
+        <div class="pct" data-pctfor="${esc(a.id)}">${a.pct}%</div>
+        ${modoRetirar?`<button class="rmBtn" data-delid="${esc(a.id)}">Retirar</button>`:''}
       </div>
       <div class="obsRow">
-        <input type="text" class="obs" data-obsid="${a.id}" placeholder="Observações..." value="${(a.obs||'').replace(/"/g,'&quot;')}">
-        <input type="text" class="obs" data-acaoid="${a.id}" placeholder="Ação / encaminhamento..." value="${(a.acao||'').replace(/"/g,'&quot;')}">
-        <label class="fotoBtn">📷<input type="file" accept="image/*" capture="environment" class="fotoInput" data-fotoid="${a.id}" hidden></label>
+        <input type="text" class="obs" data-obsid="${esc(a.id)}" placeholder="Observações..." value="${esc(a.obs)}">
+        <input type="text" class="obs" data-acaoid="${esc(a.id)}" placeholder="Ação / encaminhamento..." value="${esc(a.acao)}">
+        <label class="fotoBtn">📷<input type="file" accept="image/*" capture="environment" class="fotoInput" data-fotoid="${esc(a.id)}" hidden></label>
       </div>
-      ${a.foto?`<div class="fotoPrev"><img src="${a.foto}"><span class="fotoRemove" data-rmid="${a.id}">✕ remover foto</span></div>`:''}
+      ${a.foto?`<div class="fotoPrev"><img src="${a.foto}"><span class="fotoRemove" data-rmid="${esc(a.id)}">✕ remover foto</span></div>`:''}
     </div>`).join('');
 }
 
 document.getElementById('list').addEventListener('input',(e)=>{
   if(e.target.matches('input[type=range]')){
-    const id=+e.target.dataset.id;
+    const id=e.target.dataset.id;
     const a=atividades.find(x=>x.id===id);
     a.pct=+e.target.value;
     document.querySelector(`[data-pctfor="${id}"]`).textContent=a.pct+'%';
     salvar();
     atualizarTudo();
   } else if(e.target.matches('.obs')){
-    const id=+(e.target.dataset.obsid || e.target.dataset.acaoid);
+    const id=(e.target.dataset.obsid || e.target.dataset.acaoid);
     const a=atividades.find(x=>x.id===id);
     if(e.target.dataset.obsid) a.obs=e.target.value;
     if(e.target.dataset.acaoid) a.acao=e.target.value;
@@ -221,7 +451,7 @@ document.getElementById('list').addEventListener('input',(e)=>{
 
 document.getElementById('list').addEventListener('change',(e)=>{
   if(e.target.matches('.fotoInput')){
-    const id=+e.target.dataset.fotoid;
+    const id=e.target.dataset.fotoid;
     const file=e.target.files[0];
     if(file) processarFoto(file,id);
   }
@@ -229,7 +459,7 @@ document.getElementById('list').addEventListener('change',(e)=>{
 
 document.getElementById('list').addEventListener('click',(e)=>{
   if(e.target.matches('.fotoRemove')){
-    const id=+e.target.dataset.rmid;
+    const id=e.target.dataset.rmid;
     const a=atividades.find(x=>x.id===id);
     a.foto=null; salvar(); renderLista();
   }
@@ -301,17 +531,21 @@ function atualizarTudo(){
   desenharChart(document.getElementById('chartGeral'), atividades);
   desenharSetorChart(document.getElementById('setorChartSel').value||"Geral");
 
-  const geral=atividades.reduce((s,a)=>s+a.pct,0)/TOTAL;
+  const N=atividades.length||1;
+  const geral=atividades.reduce((s,a)=>s+a.pct,0)/N;
   const porLider=LIDERES.map(l=>{
     const arr=atividades.filter(a=>a.lider===l);
-    return {l, pct:(arr.reduce((s,a)=>s+a.pct,0)/arr.length).toFixed(1)};
+    return {l, pct:(arr.reduce((s,a)=>s+a.pct,0)/(arr.length||1)).toFixed(1)};
   });
   const concluidas=atividades.filter(a=>a.pct>=100).length;
 
   document.getElementById('cards').innerHTML=
     `<div class="card"><b>${geral.toFixed(1)}%</b><span>Progresso geral</span></div>`+
-    porLider.map(x=>`<div class="card"><b>${x.pct}%</b><span>${x.l}</span></div>`).join('')+
-    `<div class="card"><b>${concluidas}/${TOTAL}</b><span>Concluídas</span></div>`;
+    porLider.map(x=>`<div class="card"><b>${x.pct}%</b><span>${esc(x.l)}</span></div>`).join('')+
+    `<div class="card"><b>${concluidas}/${atividades.length}</b><span>Concluídas</span></div>`;
+
+  const si=document.getElementById('subInfo');
+  if(si) si.textContent=`Calibração de balanças e pesos padrão · 28/12/2026 a 11/01/2027 · ${atividades.length} itens · ${SETORES.length} áreas`;
 }
 
 function svgParaPngDataUrl(svgEl,w,h){
@@ -321,7 +555,7 @@ function svgParaPngDataUrl(svgEl,w,h){
       // O SVG da tela usa variáveis CSS; elas não existem quando o SVG é
       // carregado como imagem no PDF. Substituímos por cores fixas.
       clone.querySelectorAll('[stroke=\"var(--planned)\"]').forEach(el=>el.setAttribute('stroke','#94a3b8'));
-      clone.querySelectorAll('[stroke=\"var(--actual)\"]').forEach(el=>el.setAttribute('stroke','#16a34a'));
+      clone.querySelectorAll('[stroke=\"var(--actual)\"]').forEach(el=>el.setAttribute('stroke','#f5a01a'));
       clone.querySelectorAll('[stroke=\"var(--border)\"]').forEach(el=>el.setAttribute('stroke','#e2e5ea'));
       clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
       const xml=new XMLSerializer().serializeToString(clone);
@@ -367,10 +601,10 @@ function curvaCanvasDataUrl(lista, titulo){
     ctx.stroke(); ctx.setLineDash([]);
   }
   draw(planned,'#94a3b8',4,[10,7]);
-  draw(actual,'#16a34a',5,[]);
+  draw(actual,'#f5a01a',5,[]);
   ctx.font='16px Arial'; ctx.fillStyle='#6b7280';
   ctx.fillRect(L,H-27,36,4); ctx.fillText('Planejado',L+45,H-20);
-  ctx.fillStyle='#16a34a'; ctx.fillRect(L+145,H-27,36,4); ctx.fillText('Real',L+190,H-20);
+  ctx.fillStyle='#f5a01a'; ctx.fillRect(L+145,H-27,36,4); ctx.fillText('Real',L+190,H-20);
   return canvas.toDataURL('image/png');
 }
 
@@ -450,7 +684,7 @@ async function gerarRelatorioPDF(){
       doc.setFont('helvetica','bold');
       doc.setFontSize(9);
       doc.setTextColor(30,30,30);
-      doc.text('ATIVIDADE '+String(activity.id).padStart(4,'0'),pageW-M-7,M+9,{align:'right'});
+      doc.text('TAG '+((activity.tag&&activity.tag!=='-')?activity.tag:'s/ tag'),pageW-M-7,M+9,{align:'right'});
       doc.setFont('helvetica','normal');
       doc.setFontSize(7);
       doc.text('Gerado em '+new Date().toLocaleString('pt-BR'),pageW-M-7,M+14,{align:'right'});
@@ -475,7 +709,7 @@ async function gerarRelatorioPDF(){
       const widths=[w*0.43,w*0.16,w*0.16,w*0.10,w*0.15-gap*4];
       const vals=[
         ['ATIVIDADE',activity.nome],
-        ['SETOR',activity.setor],
+        ['ÁREA',activity.setor],
         ['LÍDER',activity.lider],
         ['DIA',String(activity.dia)],
         ['PROGRESSO',activity.pct+'%']
@@ -506,7 +740,7 @@ async function gerarRelatorioPDF(){
       doc.setDrawColor(170,170,170);
       doc.setFillColor(235,235,235);
       doc.rect(x,barY,barW,barH,'FD');
-      doc.setFillColor(37,99,235);
+      doc.setFillColor(28,63,148);
       doc.rect(x,barY,Math.max(0,Math.min(100,activity.pct))/100*barW,barH,'F');
       doc.setFont('helvetica','bold');
       doc.setFontSize(6.5);
@@ -625,7 +859,7 @@ async function gerarRelatorioPDF(){
     let cy=78;
     const criterios=[
       `Filtro de líder: ${filtroLider}`,
-      `Filtro de setor: ${filtroSetor}`,
+      `Filtro de área: ${filtroSetor}`,
       `Pesquisa: ${busca.trim() ? busca : 'Sem pesquisa'}`,
       `Progresso geral do conjunto selecionado: ${(arr.reduce((s,a)=>s+a.pct,0)/arr.length).toFixed(1)}%`,
       `Atividades concluídas: ${arr.filter(a=>a.pct>=100).length}/${arr.length}`,
@@ -661,17 +895,17 @@ async function gerarRelatorioPDF(){
 
     const setorSelecionado = document.getElementById('setorChartSel').value || 'Geral';
     const listaSetor = setorSelecionado==='Geral' ? arr : arr.filter(a=>a.setor===setorSelecionado);
-    const curvaSetor = curvaCanvasDataUrl(listaSetor.length ? listaSetor : arr, 'Curva S por Setor - '+setorSelecionado);
+    const curvaSetor = curvaCanvasDataUrl(listaSetor.length ? listaSetor : arr, 'Curva S por Área - '+setorSelecionado);
     doc.addPage();
     addPageFrame();
     doc.setFont('helvetica','bold');
     doc.setFontSize(16);
     doc.setTextColor(20,25,30);
-    doc.text('CURVA S POR SETOR',M+10,25);
+    doc.text('CURVA S POR ÁREA',M+10,25);
     doc.setFont('helvetica','normal');
     doc.setFontSize(8);
     doc.setTextColor(90,95,100);
-    doc.text('Setor selecionado: '+setorSelecionado,M+10,31);
+    doc.text('Área selecionada: '+setorSelecionado,M+10,31);
     doc.addImage(curvaSetor,'PNG',M+10,40,pageW-2*M-20,105,undefined,'FAST');
     footer();
 
@@ -701,9 +935,10 @@ async function gerarRelatorioPDF(){
       doc.setTextColor(35,35,35);
 
       const info=[
-        ['ID',String(a.id).padStart(4,'0')],
+        ['TAG',(a.tag&&a.tag!=='-')?a.tag:'s/ tag'],
+        ['Tipo',a.tipo],
         ['Atividade',a.nome],
-        ['Setor',a.setor],
+        ['Área',a.setor],
         ['Líder',a.lider],
         ['Dia programado',String(a.dia)],
         ['Percentual executado',a.pct+'%']
@@ -723,7 +958,7 @@ async function gerarRelatorioPDF(){
       doc.setFont('helvetica','normal');
       doc.setFontSize(8.5);
       doc.text(
-        `Status: ${a.pct>=100?'CONCLUÍDA':a.pct>0?'EM EXECUÇÃO':'NÃO INICIADA'}    |    Líder responsável: ${a.lider}    |    Setor: ${a.setor}`,
+        `Status: ${a.pct>=100?'CONCLUÍDA':a.pct>0?'EM EXECUÇÃO':'NÃO INICIADA'}    |    Líder responsável: ${a.lider}    |    Área: ${a.setor}`,
         x,iy+16
       );
 
@@ -740,13 +975,76 @@ async function gerarRelatorioPDF(){
   }
 }
 
+// ---- Cadastrar / retirar atividade
+const dlg=document.getElementById('dlgAdd');
+document.getElementById('fDia').innerHTML=diaOpts(1);
+
+document.getElementById('addBtn').onclick=()=>{
+  document.getElementById('formAdd').reset();
+  document.getElementById('fDia').innerHTML=diaOpts(1);
+  dlg.showModal();
+  document.getElementById('fDesc').focus();
+};
+document.getElementById('fCancel').onclick=()=>dlg.close();
+
+document.getElementById('formAdd').addEventListener('submit',(e)=>{
+  e.preventDefault();
+  const desc=document.getElementById('fDesc').value.trim();
+  const tag=document.getElementById('fTag').value.trim();
+  if(!desc){ alert('Informe a descrição.'); return; }
+  if(tag && tag!=='-' && atividades.some(a=>a.tag.toLowerCase()===tag.toLowerCase())){
+    if(!confirm('Já existe um item com a TAG "'+tag+'". Cadastrar mesmo assim?')) return;
+  }
+  const a={
+    id:'C'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),
+    tag, tipo:document.getElementById('fTipo').value,
+    setor:document.getElementById('fArea').value.trim()||'Outros',
+    lider:document.getElementById('fLider').value.trim()||'A definir',
+    dia:+document.getElementById('fDia').value||1,
+    nome:mkNome(tag,desc), pct:0, obs:'', acao:'', foto:null, removida:false
+  };
+  atividades.push(a);
+  salvar(); recalcListas(); popularSelects(); renderLista(); atualizarTudo();
+  dlg.close();
+});
+
+document.getElementById('delBtn').onclick=()=>{
+  modoRetirar=!modoRetirar;
+  const b=document.getElementById('delBtn');
+  b.classList.toggle('on',modoRetirar);
+  b.textContent=modoRetirar?'✖ Sair do modo retirar':'🗑️ Retirar atividade';
+  renderLista();
+};
+
+document.getElementById('list').addEventListener('click',(e)=>{
+  const b=e.target.closest('[data-delid]'); if(!b) return;
+  const a=atividades.find(x=>x.id===b.dataset.delid); if(!a) return;
+  if(!confirm('Retirar "'+a.nome+'" da lista?\n\nA retirada vale para todos que usam o app.')) return;
+  a.removida=true;
+  atividades=atividades.filter(x=>x!==a);
+  removidas.push(a);
+  salvar(); recalcListas(); popularSelects(); renderLista(); atualizarTudo();
+});
+
+// Dia e líder editáveis em cada item
+document.getElementById('list').addEventListener('change',(e)=>{
+  const t=e.target;
+  if(t.matches('[data-diaid]')){
+    const a=atividades.find(x=>x.id===t.dataset.diaid); if(!a) return;
+    a.dia=+t.value; salvar(); atualizarTudo();
+  } else if(t.matches('[data-liderid]')){
+    const a=atividades.find(x=>x.id===t.dataset.liderid); if(!a) return;
+    a.lider=t.value.trim()||'A definir'; t.value=a.lider;
+    salvar(); recalcListas(); popularSelects(); atualizarTudo();
+  }
+});
+
+recalcListas();
 popularSelects();
 renderLista();
 atualizarTudo();
 </script>
 
-<!-- COLE ESTE BLOCO NO index.html, logo ANTES de </body> (depois do <script> principal).
-     Não precisa alterar mais nada no código existente. -->
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import { getFirestore, collection, doc, setDoc, onSnapshot, serverTimestamp }
@@ -762,54 +1060,72 @@ const firebaseConfig = {
 };
 
 const db = getFirestore(initializeApp(firebaseConfig));
-const COL = "atividades";
+// Coleção nova: não mistura com os dados de exemplo antigos ("atividades")
+const COL = "calibracao";
 
-const snap = a => JSON.stringify({pct:a.pct, obs:a.obs, acao:a.acao, foto:a.foto});
-const ult = {};                                   // último estado sincronizado de cada atividade
-atividades.forEach(a => ult[a.id] = snap(a));
+const todas = () => atividades.concat(removidas);
+const snap = a => JSON.stringify(campos(a));
+const ult = {};                                   // último estado sincronizado de cada item
+todas().forEach(a => ult[a.id] = snap(a));
 
 const status = document.createElement('span');
 document.querySelector('.sub').appendChild(status);
 const setStatus = t => status.textContent = ' · ' + t;
 setStatus('conectando...');
 
-// ---- ENVIAR: mantém o salvar() original (localStorage) e acrescenta o envio ao Firestore
+// ---- ENVIAR: mantém o salvar() local e acrescenta o envio ao Firestore
 const salvarLocal = window.salvar;
 let timer = null;
 window.salvar = function(){
   salvarLocal();
   clearTimeout(timer);
-  timer = setTimeout(enviar, 700);                // agrupa os movimentos do slider/digitação
+  timer = setTimeout(enviar, 700);
 };
 function enviar(){
-  atividades.forEach(a => {
+  todas().forEach(a => {
     const s = snap(a);
     if (s === ult[a.id]) return;
     ult[a.id] = s;
-    setDoc(doc(db, COL, String(a.id)), {
-      pct:a.pct, obs:a.obs, acao:a.acao, foto:a.foto,
-      lider:a.lider, setor:a.setor, dia:a.dia,
-      atualizadoEm: serverTimestamp()
-    }, {merge:true}).catch(e => { ult[a.id] = null; console.error(e); setStatus('⚠️ erro ao salvar na nuvem'); });
+    setDoc(doc(db, COL, String(a.id)), {...campos(a), atualizadoEm: serverTimestamp()}, {merge:true})
+      .catch(e => { ult[a.id] = null; console.error(e); setStatus('⚠️ erro ao salvar na nuvem'); });
   });
 }
 
 // ---- RECEBER: atualiza a tela em tempo real quando outra pessoa altera algo
+const ESTRUT = ['nome','tag','tipo','setor','lider','dia','removida'];
 onSnapshot(collection(db, COL), qs => {
-  let mudou = false, fotoMudou = false;
+  let mudou = false, fotoMudou = false, estrutura = false;
   qs.docChanges().forEach(ch => {
+    if (ch.type === 'removed') return;
     if (ch.doc.metadata.hasPendingWrites) return; // alteração feita por este próprio aparelho
-    const a = atividades.find(x => x.id === +ch.doc.id);
-    if (!a) return;
-    const d = ch.doc.data();
-    const novo = {pct:d.pct||0, obs:d.obs||'', acao:d.acao||'', foto:d.foto||null};
-    if (JSON.stringify(novo) === ult[a.id]) return;
+    const d = ch.doc.data(), id = ch.doc.id;
+    let a = todas().find(x => x.id === id);
+    const novo = {
+      pct:d.pct||0, obs:d.obs||'', acao:d.acao||'', foto:d.foto||null,
+      nome: d.nome ?? (a && a.nome), tag: d.tag ?? (a ? a.tag : ''),
+      tipo: d.tipo ?? (a ? a.tipo : 'Balança'), setor: d.setor ?? (a ? a.setor : 'Outros'),
+      lider: d.lider ?? (a ? a.lider : 'A definir'), dia: d.dia ?? (a ? a.dia : 1),
+      removida: !!d.removida
+    };
+    if (!a){                                       // item cadastrado por outra pessoa
+      if (!novo.nome) return;
+      a = {id, ...novo};
+      (a.removida ? removidas : atividades).push(a);
+      ult[id] = snap(a);
+      mudou = true; estrutura = true;
+      return;
+    }
+    if (JSON.stringify(novo) === ult[id]) return;
     if (novo.foto !== a.foto) fotoMudou = true;
+    const mexeu = ESTRUT.some(k => novo[k] !== a[k]);
     Object.assign(a, novo);
-    ult[a.id] = snap(a);
+    ult[id] = snap(a);
+    if (a.removida && atividades.includes(a)){ atividades = atividades.filter(x => x !== a); removidas.push(a); }
+    else if (!a.removida && removidas.includes(a)){ removidas = removidas.filter(x => x !== a); atividades.push(a); }
     mudou = true;
+    if (mexeu){ estrutura = true; return; }
 
-    const row = document.querySelector(`.row[data-id="${a.id}"]`);
+    const row = document.querySelector(`.row[data-id="${id}"]`);
     if (row){
       row.querySelector('input[type=range]').value = a.pct;
       row.querySelector('.pct').textContent = a.pct + '%';
@@ -820,12 +1136,16 @@ onSnapshot(collection(db, COL), qs => {
   });
   if (mudou){
     salvarLocal();
+    const digitando = document.activeElement && document.activeElement.matches('.obs,.mini');
+    if (estrutura){
+      recalcListas(); popularSelects();
+      if (!digitando) renderLista();
+    } else if (fotoMudou && !digitando) renderLista();
     atualizarTudo();
-    if (fotoMudou && !(document.activeElement && document.activeElement.matches('.obs'))) renderLista();
   }
   setStatus('☁️ sincronizado');
 }, err => { console.error(err); setStatus('⚠️ sem conexão com a nuvem (salvando só neste aparelho)'); });
 </script>
 
-  </body>
+</body>
 </html>
