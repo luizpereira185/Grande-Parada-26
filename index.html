@@ -488,10 +488,21 @@ function limitarDatas(){
     if(m)mud.push(t.id)}
   return mud;
 }
+// fotos ainda não enviadas ficam no IndexedDB (espaço grande); o localStorage guarda só os dados (leve)
+function _pdb(){return new Promise((res,rej)=>{const r=indexedDB.open('gp2627_pend',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+let _pendT=null;
+function persistFotosPend(){clearTimeout(_pendT);_pendT=setTimeout(async()=>{
+  const m={};for(const t of DB.tasks){const f=(t.fotos||[]).concat(t.foto?[t.foto]:[]);if(f.length)m[t.id]=f}
+  try{const d=await _pdb();d.transaction('kv','readwrite').objectStore('kv').put(m,'fotos')}catch(e){console.error(e)}},300)}
 function persistLocal(){
-  try{localStorage.setItem(KEY,JSON.stringify(DB))}
-  catch(e){if(!window.__avisoSt){window.__avisoSt=1;alert('Armazenamento do navegador cheio (muitas fotos). Faça o backup e remova fotos antigas.')}}
+  persistFotosPend();
+  try{localStorage.setItem(KEY,JSON.stringify({...DB,tasks:DB.tasks.map(t=>(t.fotos&&t.fotos.length)||t.foto?{...t,fotos:[],foto:null,fotosLocal:1}:t)}))}
+  catch(e){console.error('localStorage',e)}
 }
+// ao abrir: devolve às atividades as fotos pendentes guardadas no IndexedDB
+(async()=>{try{const d=await _pdb();const m=await new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get('fotos');q.onsuccess=()=>r(q.result||{});q.onerror=()=>r({})});
+  let n=0;for(const t of DB.tasks){if(m[t.id]&&!(t.fotos||[]).length&&!t.foto){t.fotos=m[t.id];n++}delete t.fotosLocal}
+  if(n){if(typeof renderList==='function'&&typeof TAB!=='undefined'&&TAB==='ativ')renderList(true);if(window.__fotoMigrar)window.__fotoMigrar()}}catch(e){console.error(e)}})();
 function save(ids){
   (ids||[]).forEach(i=>dirty.add(i));
   persistLocal();
