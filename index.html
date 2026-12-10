@@ -206,6 +206,8 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
 @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:98}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.fotoPh{width:90px;height:70px;border-radius:6px;border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted)}.fotoPrev img{cursor:zoom-in}
+.lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:zoom-out}.lightbox img{max-width:94vw;max-height:86vh;border-radius:8px}.lightbox span{color:#fff;font-size:13px}
 </style>
 </head>
 <body>
@@ -258,7 +260,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
     </div>
   </div>
   <div class="actionsrow noprint">
-    <button class="primary" id="expRel">📄 Relatório (PDF) com os filtros atuais</button>
+    <button class="primary" id="expRel">📄 Gerar relatório (PDF)</button>
     <button class="secondary" id="printBtn">🖨️ Imprimir tela</button>
   </div>
 </section>
@@ -759,6 +761,7 @@ function rowHtml(t){
       <label class="fotoBtn" title="Adicionar foto(s)">📷<input type="file" accept="image/*" multiple data-foto="${id}" hidden></label>
     </div>
     ${fotosOf(t).length?`<div class="fotoPrev">${fotosOf(t).map((f,i)=>`<div class="fotoItem"><img src="${f}" alt="foto ${i+1}"><span class="lnk" data-rmfoto="${id}" data-i="${i}">✕ remover</span></div>`).join('')}<label class="lnk" style="cursor:pointer">＋ adicionar foto<input type="file" accept="image/*" multiple data-foto="${id}" hidden></label></div>`:''}
+    <div class="fotoPrev" data-nuvem="${id}"></div>
   </div>`;
 }
 let pendingList=false;
@@ -961,54 +964,124 @@ $('#expCsv').onclick=()=>{
 };
 
 /* ===================== relatório PDF ===================== */
-function gerarRelatorio(){
-  const tk=filtered().slice().sort((a,b)=>a.ini.localeCompare(b.ini)||String(a.lider).localeCompare(b.lider));
-  if(!tk.length){alert('Nenhuma atividade com os filtros atuais.');return}
+function gerarRelatorio(modo,wPre){
+  modo=modo||'fichas';
+  let tk=filtered().slice().sort((a,b)=>a.ini.localeCompare(b.ini)||String(a.lider).localeCompare(b.lider)||String(a.item).localeCompare(String(b.item),'pt-BR',{numeric:true}));
+  if(!tk.length){if(wPre)wPre.close();alert('Nenhuma atividade com os filtros atuais.');return}
+  const fichasDe=modo==='registro'?tk.filter(t=>fotosRel(t).length||(t.obs||'').trim()||(t.acao||'').trim()):(modo==='fichas'?tk:[]);
+  if(modo==='registro'&&!fichasDe.length){if(wPre)wPre.close();alert('Nenhuma atividade com foto ou observação nos filtros atuais.');return}
   const real=realNow(tk),plan=metaHoje(tk),st=status(tk),ok=tk.filter(t=>t.pct>=100).length,late=tk.filter(t=>stAtv(t).k==='late').length;
-  const gerado=new Date().toLocaleString('pt-BR'),total=3+Math.ceil(tk.length/14);
-  const foot=n=>`<div class="foot"><span>Grande Parada 26/27 · Acompanhamento de Atividades · ${esc(filtText())}</span><span>Página ${n} de ${total}</span></div>`;
+  const gerado=new Date().toLocaleString('pt-BR');
+  const cow=(document.getElementById('cow')||{}).src||'';
+  const word=(document.querySelector('.hRight .word')||{}).src||'';
+  const pages=[]; // cada item: html de uma página (sem rodapé)
+  const head=(titulo,dir)=>`<div class="hd"><div class="hl">${cow?`<img class="cw" src="${cow}">`:''}<div><div class="ht">GRANDE PARADA 26/27</div><div class="hs">${esc(titulo)}</div></div></div><div class="hr">${dir||''}</div></div>`;
+
+  /* ---------- capa ---------- */
   const lids=uniq(tk.map(t=>t.lider));
-  const days=allDays(tk);
-  let html=`<section class="page"><h1>GRANDE PARADA 26/27 — ACOMPANHAMENTO DE ATIVIDADES</h1>
-    <div class="small">Grande Parada 26/27 · ANH Mairinque · PPCM · Gerado em ${gerado}</div><div class="small"><b>Filtros:</b> ${esc(filtText())}</div>
-    <div class="kpis"><div><b>${real.toFixed(1)}%</b>Avanço real</div><div><b>${plan.toFixed(1)}%</b>Meta até o fim de hoje</div><div><b>${Math.max(0,plan-real)<0.05?'✓':Math.max(0,plan-real).toFixed(1)+' p.p.'}</b>Falta para a meta</div><div><b>${ok}/${tk.length}</b>Concluídas</div><div><b style="color:${late?'#d64545':'#1c3f94'}">${late}</b>Atrasadas</div><div><b style="color:${st.cor}">${st.label}</b>Status</div></div>
-    <div class="boxh">AVANÇO POR LÍDER</div><table><thead><tr><th>Líder</th><th>Atividades</th><th>Concluídas</th><th>Atrasadas</th><th>Real</th><th>Meta hoje</th><th>Falta</th></tr></thead><tbody>${lids.map(l=>{const x=tk.filter(t=>eqN(t.lider,l)),r=realNow(x),p=metaHoje(x);return `<tr><td><b>${esc(l)}</b></td><td>${x.length}</td><td>${x.filter(t=>t.pct>=100).length}</td><td>${x.filter(t=>stAtv(t).k==='late').length}</td><td><b>${r.toFixed(1)}%</b></td><td>${p.toFixed(1)}%</td><td style="color:${metaOntem(x)-r>0.5?'#d64545':'#1a1d23'}">${p-r<0.05?'✓':(p-r).toFixed(1)}</td></tr>`}).join('')}</tbody></table>
-    <div class="boxh" style="margin-top:12px">AVANÇO POR DIA</div>${Array.from({length:Math.ceil(days.length/12)},(_,j)=>days.slice(j*12,j*12+12)).map(ds=>`<table style="margin-bottom:4px"><thead><tr>${ds.map(k=>`<th>${fmtDay(k)}</th>`).join('')}</tr></thead><tbody><tr>${ds.map(k=>{const x=tk.filter(t=>inDay(t,k));return `<td><b>${realNow(x).toFixed(0)}%</b><br><span class="muted">${x.filter(t=>t.pct>=100).length}/${x.length} concl.</span></td>`}).join('')}</tr></tbody></table>`).join('')}
-    ${foot(1)}</section>`;
-  html+=`<section class="page"><h1>CURVA S — PLANEJADO x REAL</h1><div class="small">${esc(filtText())} · planejado acumulado por dia (datas de início e fim) · real com o % contado no dia programado de cada atividade</div>
-    <div class="chart"><svg viewBox="0 0 700 280">${chartInner(tk)}</svg>
-    <div class="legend"><span><i style="background:#94a3b8"></i>Planejado</span><span><i style="background:#f5a01a"></i>Real</span></div></div>${foot(2)}</section>`;
-  for(let p=0;p<Math.ceil(tk.length/14);p++){
-    const part=tk.slice(p*14,p*14+14);
-    html+=`<section class="page"><h1>LISTA DE ATIVIDADES</h1><table class="lst"><thead><tr><th>#</th><th>Tipo</th><th>Líder</th><th style="width:32%">Atividade</th><th>Área / Equip.</th><th>Datas</th><th>%</th><th>Status</th><th style="width:20%">Obs. / pendência</th></tr></thead><tbody>${part.map(t=>{const s=stAtv(t);return `<tr><td>${esc(t.item)}</td><td>${esc(t.tipo)}</td><td>${esc(t.lider)}</td><td>${esc(t.name)}${t.ordem?`<br><span class="muted">Ordem ${esc(t.ordem)}</span>`:''}</td><td>${esc(t.area)}<br><span class="muted">${esc(t.equip)}</span></td><td>${fmtDate(t.ini)}${t.fim!==t.ini?' → '+fmtDate(t.fim):''}</td><td><b>${t.pct}%</b><div class="pbar"><i style="width:${t.pct}%;background:${s.cor}"></i></div></td><td style="color:${s.cor};font-weight:700">${t.manual?'<span style="color:#8a3f97">Adicional</span><br>':''}${s.txt}</td><td>${esc([t.obs,t.acao].filter(Boolean).join(' · '))}${t.upd?`<br><span class="muted">${fmtDT(t.upd)}${t.updBy?' · '+esc(t.updBy):''}</span>`:''}</td></tr>`}).join('')}</tbody></table>${foot(3+p)}</section>`;
+  const kp=(v,l,c)=>`<div class="kp"><b${c?` style="color:${c}"`:''}>${v}</b><span>${l}</span></div>`;
+  pages.push(`${head('Relatório de acompanhamento',word?`<img class="wd" src="${word}">`:'')}
+    <div class="meta"><span><b>Filtros:</b> ${esc(filtText())}</span><span><b>Gerado em:</b> ${gerado}</span><span><b>Itens:</b> ${tk.length}${fichasDe.length?` · ${fichasDe.length} fichas`:''}</span></div>
+    <div class="kps">${kp(real.toFixed(1)+'%','Avanço real')}${kp(plan.toFixed(1)+'%','Meta até hoje')}${kp(Math.max(0,plan-real)<0.05?'✓':Math.max(0,plan-real).toFixed(1)+' p.p.','Falta para a meta')}${kp(ok+'/'+tk.length,'Concluídas')}${kp(late,'Atrasadas',late?'#d64545':'')}${kp(st.label,'Status',st.cor)}</div>
+    <div class="cols"><div><div class="bx">AVANÇO POR LÍDER</div><table><thead><tr><th>Líder</th><th class="n">Itens</th><th class="n">Concl.</th><th class="n">Atras.</th><th class="n">Real</th><th class="n">Meta hoje</th><th style="width:26%">Avanço</th></tr></thead><tbody>${lids.map(l=>{const x=tk.filter(t=>eqN(t.lider,l)),r=realNow(x),p=metaHoje(x),lt=x.filter(t=>stAtv(t).k==='late').length;
+      return `<tr><td><b>${esc(l)}</b></td><td class="n">${x.length}</td><td class="n">${x.filter(t=>t.pct>=100).length}</td><td class="n" style="color:${lt?'#d64545':'inherit'}">${lt}</td><td class="n"><b>${r.toFixed(0)}%</b></td><td class="n">${p.toFixed(0)}%</td><td><div class="pb"><i style="width:${r}%"></i><u style="left:${p}%"></u></div></td></tr>`}).join('')}</tbody></table></div>
+      <div><div class="bx">AVANÇO POR TIPO E ÁREA</div><table><thead><tr><th>Grupo</th><th class="n">Itens</th><th class="n">Concl.</th><th class="n">Real</th></tr></thead><tbody>${uniq(tk.map(t=>t.tipo)).map(a=>{const x=tk.filter(t=>eqN(t.tipo,a));return `<tr class="tpr"><td><b>${esc(a)}</b></td><td class="n">${x.length}</td><td class="n">${x.filter(t=>t.pct>=100).length}</td><td class="n"><b>${realNow(x).toFixed(0)}%</b></td></tr>`}).join('')}${uniq(tk.map(t=>t.area)).map(a=>{const x=tk.filter(t=>eqN(t.area,a));return `<tr><td>${esc(a)}</td><td class="n">${x.length}</td><td class="n">${x.filter(t=>t.pct>=100).length}</td><td class="n">${realNow(x).toFixed(0)}%</td></tr>`}).join('')}</tbody></table></div></div>`);
+
+  /* ---------- curva S ---------- */
+  pages.push(`${head('Curva S — planejado x real')}<div class="meta"><span>${esc(filtText())}</span><span>Planejado: acumulado pelas datas de início e fim · Real: % lançado, contado no dia programado</span></div>
+    <div class="chart"><svg viewBox="0 0 700 280">${chartInner(tk)}</svg><div class="lg"><span><i style="background:#94a3b8"></i>Planejado</span><span><i style="background:#f5a623"></i>Real</span></div></div>`);
+
+  /* ---------- lista (resumo) ---------- */
+  if(modo==='resumo'){
+    for(let p=0;p<Math.ceil(tk.length/16);p++){const part=tk.slice(p*16,p*16+16);
+      pages.push(`${head('Lista de atividades',`<span class="pg-n">${p+1}/${Math.ceil(tk.length/16)}</span>`)}<table class="lst"><thead><tr><th>#</th><th>Tipo</th><th>Líder</th><th style="width:33%">Atividade</th><th>Área / equip.</th><th>Datas</th><th class="n">%</th><th>Status</th><th style="width:17%">Obs. / pendência</th></tr></thead><tbody>${part.map(t=>{const s=stAtv(t);
+        return `<tr><td>${esc(t.item)}</td><td>${esc(t.tipo)}</td><td>${esc(t.lider)}</td><td>${esc(t.name)}${t.ordem?`<div class="mu">Ordem ${esc(t.ordem)}</div>`:''}</td><td>${esc(t.area)}<div class="mu">${esc(t.equip)}</div></td><td>${fmtDate(t.ini)}${t.fim!==t.ini?' → '+fmtDate(t.fim):''}</td><td class="n"><b>${t.pct}%</b><div class="pb sm"><i style="width:${t.pct}%;background:${s.cor}"></i></div></td><td style="color:${s.cor};font-weight:700">${s.txt}</td><td>${esc([t.obs,t.acao].filter(Boolean).join(' · '))}</td></tr>`}).join('')}</tbody></table>`)}
   }
-  // fotos
-  const fotos=tk.flatMap(t=>fotosOf(t).map(f=>({...t,foto:f})));
-  if(fotos.length)html+=`<section class="page"><h1>REGISTRO FOTOGRÁFICO</h1><div class="fotos">${fotos.slice(0,8).map(t=>`<div><img src="${t.foto}"><div class="small"><b>#${esc(t.item)}</b> ${esc(t.name)} · ${t.pct}%</div></div>`).join('')}</div>${fotos.length>8?`<div class="small">+${fotos.length-8} fotos não exibidas.</div>`:''}<div class="foot"><span>Grande Parada 26/27</span><span>Anexo</span></div></section>`;
+
+  /* ---------- fichas: uma página por atividade, fotos sem aperto ---------- */
+  const NA_FICHA=4, POR_PAG=9;
+  const grade=(fs,n0)=>{const n=fs.length,c=n<=1?1:n<=4?2:3;
+    return `<div class="fg c${c} n${Math.min(n,9)}">${fs.map((f,i)=>`<figure><img src="${f}"><figcaption>Foto ${n0+i+1}</figcaption></figure>`).join('')}</div>`};
+  for(const t of fichasDe){
+    const s=stAtv(t),fs=fotosRel(t),tn=TURNO_TXT[turnoDe(t)]||'',datas=fmtDay(t.ini)+(t.fim&&t.fim!==t.ini?' → '+fmtDay(t.fim):'');
+    const hist=(t.hist||[]).slice(-4).reverse();
+    const campo=(l,v,cl)=>`<div class="fc ${cl||''}"><label>${l}</label><div>${v}</div></div>`;
+    const infos=[t.ordem&&['Ordem',t.ordem],t.equip&&['Equipamento',t.equip],t.exec&&['Executante(s)',t.exec],t.rec&&['Recursos',t.rec],t.ptw&&['PTW',t.ptw],t.hh&&['HH',t.hh],t.forn&&t.forn!=='INTERNO'&&['Fornecedor',t.forn]].filter(Boolean);
+    pages.push(`${head('Ficha da atividade',`<b class="id">${t.item?'#'+esc(t.item):'Sem nº'}</b><span class="tp tp-${tipoCls(t.tipo)}">${esc(t.tipo||'')}</span>`)}
+      <div class="frow">${campo('ATIVIDADE',esc(t.name),'w')}${campo('ÁREA',esc(t.area||'—'))}${campo('LÍDER',esc(t.lider||'—'))}${campo('TURNO',esc(tn))}${campo('DATAS',esc(datas)+(t.semData?' <em>(a definir)</em>':''))}${campo('STATUS',`<b style="color:${s.cor}">${s.txt}</b>`)}</div>
+      <div class="pbig"><i style="width:${t.pct}%;background:${s.cor}"></i><span>${t.pct}% concluído${t.upd?` · último lançamento ${fmtDT(t.upd)}${t.updBy?' por '+esc(t.updBy):''}`:''}</span></div>
+      <div class="fbody">
+        <div class="fl"><div class="bx">REGISTRO FOTOGRÁFICO ${fs.length?`<small>${fs.length} foto${fs.length>1?'s':''}${fs.length>NA_FICHA?` · ${fs.length-NA_FICHA} na(s) página(s) seguinte(s)`:''}</small>`:''}</div>
+          <div class="fotos">${fs.length?grade(fs.slice(0,NA_FICHA),0):'<div class="vz">Nenhuma foto anexada.</div>'}</div></div>
+        <div class="fr">
+          <div class="bx">OBSERVAÇÕES</div><div class="tx">${t.obs?esc(t.obs):'<span class="vz">Nenhuma observação.</span>'}</div>
+          <div class="bx">PENDÊNCIA / AÇÃO</div><div class="tx">${t.acao?esc(t.acao):'<span class="vz">Sem pendência.</span>'}</div>
+          ${infos.length?`<div class="bx">PROGRAMAÇÃO</div><div class="inf">${infos.map(([l,v])=>`<div><label>${l}</label><span>${esc(v)}</span></div>`).join('')}</div>`:''}
+          ${t.det?`<div class="bx">DETALHAMENTO</div><div class="tx det">${esc(t.det)}</div>`:''}
+          ${hist.length?`<div class="bx">LANÇAMENTOS</div><div class="inf">${hist.map(h=>`<div><label>${fmtDT(h.t)}</label><span>${h.p}%${h.by?' · '+esc(h.by):''}</span></div>`).join('')}</div>`:''}
+        </div>
+      </div>`);
+    for(let i=NA_FICHA;i<fs.length;i+=POR_PAG)
+      pages.push(`${head('Registro fotográfico (continuação)',`<b class="id">${t.item?'#'+esc(t.item):''}</b>`)}<div class="meta"><span><b>${esc(t.name)}</b></span><span>${esc(t.area||'')} · ${esc(t.lider||'')}</span></div><div class="fotos full">${grade(fs.slice(i,i+POR_PAG),i)}</div>`);
+  }
+
+  const total=pages.length;
+  const html=pages.map((p,i)=>`<section class="page">${p}<div class="foot"><span>Grande Parada 26/27 · Acompanhamento de Atividades · ANH Mairinque · PPCM</span><span>Página ${i+1} de ${total}</span></div></section>`).join('');
   const css=`@page{size:A4 landscape;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#1a1d23;background:#888}
-  :root{--border:#e5e7eb;--muted:#6b7280;--planned:#94a3b8;--actual:#f5a01a;--dsm-purple:#8a3f97}
-  .page{width:297mm;height:210mm;padding:13mm 15mm 18mm;position:relative;overflow:hidden;background:#fff;margin:6mm auto;page-break-after:always;break-after:page}
-  .page::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:linear-gradient(90deg,#1ea7e1 0 25%,#1c3f94 25% 50%,#f5a01a 50% 75%,#5bb947 75% 100%)}
-  h1{font-size:19px;margin:0 0 5px;color:#1c3f94}.small{font-size:10.5px;color:#4b5563;margin:2px 0}.muted{color:#6b7280;font-size:9.5px}
-  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:12px 0}.kpis div{border:1px solid #e5e7eb;border-top:3px solid #1ea7e1;border-radius:6px;padding:7px 9px;font-size:10px;color:#6b7280}.kpis b{display:block;font-size:18px;color:#1c3f94}
-  .boxh{background:#eef1f6;border:1px solid #cfd6e2;font-size:9.5px;font-weight:700;padding:4px 8px;color:#1c3f94}
-  table{width:100%;border-collapse:collapse;font-size:10.5px}th{background:#1c3f94;color:#fff;text-align:left;padding:4px 6px;font-size:9px}td{padding:4px 6px;border-bottom:1px solid #e5e7eb;vertical-align:top}
-  table.lst td{font-size:9.5px;padding:3.5px 6px}
-  .chart{border:1px solid #e5e7eb;border-radius:6px;padding:10px 16px;margin:10px 0}.chart svg{width:100%;height:128mm;display:block;overflow:visible}
-  .legend{display:flex;gap:16px;font-size:11px;color:#6b7280}.legend i{display:inline-block;width:16px;height:3px;margin-right:4px;vertical-align:middle}
-  .pbar{height:5px;background:#eef1f6;border-radius:4px;overflow:hidden;margin-top:2px}.pbar i{display:block;height:100%}
-  .fotos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.fotos img{width:100%;height:55mm;object-fit:cover;border:1px solid #e5e7eb}
-  .foot{position:absolute;left:15mm;right:15mm;bottom:8mm;display:flex;justify-content:space-between;font-size:8.5px;color:#6b7280;border-top:1px solid #e5e7eb;padding-top:3px}
-  .tb{position:sticky;top:0;background:#1c3f94;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:center;font-size:13px;z-index:9}
-  .tb button{background:#f5a01a;border:none;color:#fff;padding:7px 14px;border-radius:6px;font-weight:700;cursor:pointer}
+  body{margin:0;font-family:"Segoe UI",Arial,Helvetica,sans-serif;color:#17282a;background:#8a9799}
+  :root{--border:#e3eaeb;--muted:#6b7b7e;--planned:#94a3b8;--actual:#f5a623;--dsm-purple:#8a3f97;--dsm-orange:#f5a01a}
+  .page{width:297mm;height:210mm;padding:11mm 13mm 15mm;position:relative;overflow:hidden;background:#fff;margin:6mm auto;page-break-after:always;break-after:page;border-top:2.2mm solid #0f4861;display:flex;flex-direction:column}
+  .hd{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #d7e1e3;padding-bottom:3mm;margin-bottom:4mm}
+  .hl{display:flex;align-items:center;gap:3mm}.cw{height:12mm}.ht{font-size:17px;font-weight:800;color:#003e43;letter-spacing:.3px}.hs{font-size:11px;color:#6b7b7e}
+  .hr{display:flex;align-items:center;gap:3mm}.wd{height:7mm}.id{font-size:16px;color:#003e43}.pg-n{font-size:11px;color:#6b7b7e}
+  .tp{font-size:9px;font-weight:800;padding:1.5px 7px;border-radius:20px;border:1px solid}.tp-perf{background:#fff1dc;color:#8a4f00;border-color:#f5c27a}.tp-mand{background:#f1e6f6;color:#6b2f7a;border-color:#d2b0e0}.tp-and{background:#e3f4fc;color:#0b5f86;border-color:#9fd6f0}
+  .meta{display:flex;flex-wrap:wrap;gap:3mm 8mm;font-size:10px;color:#4b5b5e;margin-bottom:4mm}
+  .kps{display:grid;grid-template-columns:repeat(6,1fr);gap:3mm;margin-bottom:5mm}.kp{border:1px solid #e3eaeb;border-radius:3mm;padding:3mm;font-size:9.5px;color:#6b7b7e}.kp b{display:block;font-size:17px;color:#003e43}
+  .cols{display:grid;grid-template-columns:1.25fr 1fr;gap:6mm;min-height:0;flex:1;overflow:hidden}
+  .bx{font-size:9px;font-weight:800;letter-spacing:.5px;color:#0f4861;padding:1.6mm 0;border-bottom:2px solid #0f4861;margin:2mm 0 1.5mm;display:flex;justify-content:space-between;align-items:baseline}.bx small{font-weight:500;color:#6b7b7e;letter-spacing:0}
+  table{width:100%;border-collapse:collapse;font-size:9.5px}th{text-align:left;color:#6b7b7e;font-weight:700;font-size:8.5px;padding:1.6mm 1.5mm;border-bottom:1px solid #d7e1e3}td{padding:1.4mm 1.5mm;border-bottom:1px solid #eef2f3;vertical-align:top}
+  .n{text-align:right;white-space:nowrap}tr.tpr td{background:#f4f8f8}
+  table.lst td{font-size:8.8px}.mu{color:#6b7b7e;font-size:8px}
+  .pb{height:2mm;background:#eef2f3;border-radius:2mm;position:relative;overflow:visible;margin-top:1mm}.pb i{display:block;height:100%;background:#5bb947;border-radius:2mm}.pb u{position:absolute;top:-.6mm;bottom:-.6mm;width:.5mm;background:#17282a}.pb.sm{height:1.4mm}
+  .chart{flex:1;border:1px solid #e3eaeb;border-radius:3mm;padding:4mm 6mm;display:flex;flex-direction:column}.chart svg{width:100%;flex:1;min-height:0}
+  .lg{display:flex;gap:6mm;font-size:10px;color:#6b7b7e}.lg i{display:inline-block;width:6mm;height:1mm;margin-right:2mm;vertical-align:middle}
+  .frow{display:grid;grid-template-columns:3fr 1fr 1.2fr 1.3fr 1.3fr 1fr;gap:2mm}.fc{border:1px solid #e3eaeb;border-radius:2mm;padding:2mm 2.5mm;min-height:13mm}.fc label{display:block;font-size:7.5px;font-weight:800;color:#6b7b7e;letter-spacing:.4px;margin-bottom:1mm}.fc div{font-size:10px;line-height:1.3;max-height:9mm;overflow:hidden}.fc.w div{font-weight:700}.fc em{color:#d64545;font-style:normal;font-size:8.5px}
+  .pbig{position:relative;height:5mm;background:#eef2f3;border-radius:2.5mm;margin:3mm 0 1mm;overflow:hidden}.pbig i{display:block;height:100%}.pbig span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:8.5px;font-weight:700;color:#17282a}
+  .fbody{flex:1;min-height:0;display:grid;grid-template-columns:1.45fr 1fr;gap:6mm}.fl,.fr{min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  .fotos{flex:1;min-height:0;border:1px solid #e3eaeb;border-radius:3mm;padding:2.5mm;background:#f7fafa;display:flex}.fotos.full{margin-top:1mm}
+  .fg{flex:1;display:grid;gap:2.5mm;min-height:0}.fg.c1{grid-template-columns:1fr}.fg.c2{grid-template-columns:1fr 1fr}.fg.c3{grid-template-columns:1fr 1fr 1fr}
+  .fg.n1{grid-template-rows:1fr}.fg.n2{grid-template-rows:1fr}.fg.n3,.fg.n4{grid-template-rows:1fr 1fr}.fg.n5,.fg.n6{grid-template-rows:1fr 1fr}.fg.n7,.fg.n8,.fg.n9{grid-template-rows:1fr 1fr 1fr}
+  figure{margin:0;min-height:0;display:flex;flex-direction:column;background:#fff;border:1px solid #e3eaeb;border-radius:2mm;overflow:hidden}figure img{flex:1;min-height:0;width:100%;object-fit:contain;background:#fff}figcaption{font-size:7.5px;color:#6b7b7e;padding:.8mm 2mm;border-top:1px solid #eef2f3}
+  .vz{color:#9aa8ab;font-size:10px;margin:auto}
+  .tx{font-size:10px;line-height:1.4;white-space:pre-wrap;max-height:26mm;overflow:hidden}.tx.det{font-size:8.6px;max-height:34mm;color:#3c4c4f}
+  .inf{display:grid;gap:.6mm}.inf div{display:flex;gap:2mm;font-size:9px}.inf label{color:#6b7b7e;min-width:24mm;font-weight:700}
+  .foot{position:absolute;left:13mm;right:13mm;bottom:6mm;display:flex;justify-content:space-between;font-size:8px;color:#6b7b7e;border-top:1px solid #e3eaeb;padding-top:1.5mm}
+  .tb{position:sticky;top:0;background:#0f4861;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center;justify-content:center;font-size:13px;z-index:9}
+  .tb button{background:#f5a623;border:none;color:#17282a;padding:7px 14px;border-radius:6px;font-weight:700;cursor:pointer}
   @media print{body{background:#fff}.page{margin:0}.tb{display:none}}`;
-  const doc=`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>relatorio-grande-parada-26-27</title><style>${css}</style></head><body><div class="tb">Relatório Grande Parada 26/27 <button onclick="window.print()">🖨️ Salvar como PDF / Imprimir</button></div>${html}<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script></body></html>`;
-  const w=window.open('','_blank');
+  const doc=`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>relatorio-grande-parada-26-27</title><style>${css}</style></head><body><div class="tb">Relatório Grande Parada 26/27 · ${total} página(s) <button onclick="window.print()">🖨️ Salvar como PDF / Imprimir</button></div>${html}<script>window.onload=function(){setTimeout(function(){window.print()},600)}<\/script></body></html>`;
+  const w=wPre||window.open('','_blank');
   if(!w){baixar(new Blob([doc],{type:'text/html'}),'relatorio-grande-parada-26-27.html');alert('Pop-up bloqueado: o relatório foi baixado como arquivo. Abra-o e use Ctrl+P → Salvar como PDF.');return}
   w.document.open();w.document.write(doc);w.document.close();
 }
-$('#expRel').onclick=gerarRelatorio;
+// escolha do tipo de relatório
+function abrirEscolhaRelatorio(){
+  let m=document.getElementById('relBg');
+  if(!m){m=document.createElement('div');m.className='modalBg';m.id='relBg';
+    m.innerHTML=`<div class="modal" style="max-width:520px"><h2>📄 Gerar relatório <button class="x" data-close="relBg" type="button">✕</button></h2>
+      <div class="muted" style="margin-bottom:10px">Usa os filtros atuais (líder, dia, área, tipo, turno). Na janela que abrir, escolha "Salvar como PDF".</div>
+      <div style="display:grid;gap:8px">
+        <button class="primary" data-rel="fichas" type="button" style="text-align:left;padding:12px 14px">🗂️ <b>Fichas completas</b><br><span style="font-size:11px;opacity:.85">Capa + curva S + uma página por atividade, com fotos e observações</span></button>
+        <button class="secondary" data-rel="registro" type="button" style="text-align:left;padding:12px 14px">📷 <b>Só o que tem registro</b><br><span style="font-size:11px;opacity:.8">Capa + curva S + fichas das atividades com foto, observação ou pendência</span></button>
+        <button class="secondary" data-rel="resumo" type="button" style="text-align:left;padding:12px 14px">📋 <b>Resumo em lista</b><br><span style="font-size:11px;opacity:.8">Capa + curva S + tabela de atividades (16 por página)</span></button>
+      </div></div>`;
+    document.body.appendChild(m);
+    m.addEventListener('click',e=>{const b=e.target.closest('[data-rel]');if(b){m.hidden=true;gerarRelatorioComPasta(b.dataset.rel)}});
+  }
+  m.hidden=false;
+}
+
+$('#expRel').onclick=abrirEscolhaRelatorio;
 $('#printBtn').onclick=()=>window.print();
 
 /* ===================== abas ===================== */
@@ -1047,6 +1120,77 @@ fillFilters();renderAll();
 </script>
 
 <!-- Firebase: cada atividade é um documento, então vários líderes podem lançar ao mesmo tempo -->
+<script>
+/* ===================== fotos na nuvem (uma "pasta" única para todos) ===================== */
+// Cada foto é um registro próprio na nuvem (coleção grande_parada_2627_fotos). A atividade guarda só a lista de ids.
+// Assim não há limite por atividade, o navegador não enche e todos veem as mesmas fotos em qualquer aparelho.
+// Cada aparelho baixa uma foto só uma vez e guarda uma cópia local (IndexedDB) para abrir rápido.
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('gp2627_fotos',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function idbGet(k){try{const d=await idb();return await new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)})}catch(e){return null}}
+async function idbSet(k,v){try{const d=await idb();await new Promise(r=>{const tx=d.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=r;tx.onerror=r})}catch(e){}}
+const FOTOS=new Map();
+async function fotoDados(id){
+  if(FOTOS.has(id))return FOTOS.get(id);
+  let d=await idbGet('f_'+id);
+  if(!d&&window.__fotoGet){try{d=await window.__fotoGet(id)}catch(e){console.error(e)}if(d)idbSet('f_'+id,d)}
+  if(d)FOTOS.set(id,d);return d||null;
+}
+function reduzir(fonte,max,q){return new Promise((res,rej)=>{const img=new Image();
+  img.onload=()=>{const sc=Math.min(1,max/Math.max(img.width,img.height)),cv=document.createElement('canvas');cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);res(cv.toDataURL('image/jpeg',q))};
+  img.onerror=()=>rej(new Error('imagem inválida'));img.src=fonte})}
+// nova foto: vai para a nuvem; sem conexão, fica guardada do jeito antigo e sobe depois sozinha
+const processarFotoLocal=processarFoto;
+processarFoto=async function(file,id){
+  const t=byId(id);if(!t)return;
+  if(!window.__fotoPut)return processarFotoLocal(file,id);
+  try{const url=URL.createObjectURL(file),data=await reduzir(url,1280,0.72);URL.revokeObjectURL(url);
+    const fid=await window.__fotoPut(data,{tarefa:t.id,item:String(t.item||''),por:who()||''});
+    FOTOS.set(fid,data);idbSet('f_'+fid,data);
+    t.fotoIds=[...(t.fotoIds||[]),fid];save([t.id]);renderList(true)}
+  catch(e){console.error(e);processarFotoLocal(file,id)}
+};
+function nFotos(t){return fotosOf(t).length+(t.fotoIds||[]).length}
+async function preencherFotosNuvem(){
+  for(const box of document.querySelectorAll('[data-nuvem]')){
+    const t=byId(box.dataset.nuvem);if(!t||!(t.fotoIds||[]).length)continue;
+    box.innerHTML=t.fotoIds.map((f,i)=>`<div class="fotoItem"><div class="fotoPh" data-fid="${esc(f)}">⏳</div><span class="lnk" data-rmnuvem="${esc(t.id)}" data-fid="${esc(f)}">✕ remover</span></div>`).join('')+`<label class="lnk" style="cursor:pointer">＋ adicionar foto<input type="file" accept="image/*" multiple data-foto="${esc(t.id)}" hidden></label>`;
+    for(const ph of box.querySelectorAll('.fotoPh')){const d=await fotoDados(ph.dataset.fid);
+      if(d){const im=new Image();im.src=d;im.alt='foto';im.dataset.ver='';ph.replaceWith(im)}else ph.textContent='—'}
+  }
+}
+const renderListBase=renderList;
+renderList=function(force){renderListBase(force);preencherFotosNuvem()};
+// ver a foto grande (clique na miniatura)
+document.addEventListener('click',async e=>{
+  const im=e.target.closest('.fotoPrev img');
+  if(im){const bg=document.createElement('div');bg.className='lightbox';bg.innerHTML=`<img src="${im.src}"><span>✕ fechar</span>`;bg.onclick=()=>bg.remove();document.body.appendChild(bg);return}
+  const rm=e.target.closest('[data-rmnuvem]');
+  if(rm){const t=byId(rm.dataset.rmnuvem);if(!t)return;if(!confirm('Apagar esta foto para todos?'))return;
+    const f=rm.dataset.fid;t.fotoIds=(t.fotoIds||[]).filter(x=>x!==f);save([t.id]);renderList(true);
+    try{if(window.__fotoDel)await window.__fotoDel(f)}catch(err){console.error(err)}}
+});
+// sobe para a nuvem as fotos que estavam guardadas do jeito antigo (dentro da atividade)
+let migrando=false;
+window.__fotoMigrar=async()=>{
+  if(migrando||!window.__fotoPut)return;migrando=true;
+  try{for(const t of DB.tasks){const fs=fotosOf(t);if(!fs.length)continue;const fica=[],ids=[];
+    for(const d of fs){try{const fid=await window.__fotoPut(d,{tarefa:t.id,item:String(t.item||''),por:'migração'});ids.push(fid);FOTOS.set(fid,d);idbSet('f_'+fid,d)}catch(e){fica.push(d)}}
+    if(ids.length){t.fotoIds=[...(t.fotoIds||[]),...ids];t.fotos=fica;t.foto=null;save([t.id])}}}
+  finally{migrando=false}
+  if(TAB==='ativ')renderList(true);
+};
+// relatório: junta as fotos da nuvem (baixadas antes de montar)
+let REL_EXTRA=new Map();
+function fotosRel(t){return fotosOf(t).concat(REL_EXTRA.get(t.id)||[])}
+async function gerarRelatorioComPasta(modo){
+  const w=window.open('','_blank');
+  if(w)w.document.write('<p style="font:15px Segoe UI,Arial;padding:24px;color:#0f4861">Gerando relatório… carregando as fotos.</p>');
+  REL_EXTRA=new Map();
+  for(const t of filtered()){if(!(t.fotoIds||[]).length)continue;const arr=[];for(const f of t.fotoIds){const d=await fotoDados(f);if(d)arr.push(d)}if(arr.length)REL_EXTRA.set(t.id,arr)}
+  gerarRelatorio(modo,w);
+}
+</script>
 <canvas id="fx"></canvas>
 <script>
 /* ===================== efeitos de clique (Panavora) ===================== */
@@ -1099,7 +1243,7 @@ if(cow)cow.addEventListener('click',e=>{
 </script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
-import { initializeFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { initializeFirestore, collection, doc, setDoc, getDoc, deleteDoc, onSnapshot, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyAfeiHITnoS6MGc2zCHkCHN_s3CFM3F1G4",
@@ -1111,6 +1255,13 @@ const firebaseConfig = {
 };
 const COL = 'grande_parada_2627';
 const MAX_DOC = 900000;
+const COLF = COL + '_fotos';
+function ativarFotos(){
+  window.__fotoPut = async (data, meta) => { const ref = doc(collection(db, COLF)); await setDoc(ref, {data, ...meta, at: serverTimestamp()}); return ref.id; };
+  window.__fotoGet = async id => { const s = await getDoc(doc(db, COLF, id)); return s.exists() ? s.data().data : null; };
+  window.__fotoDel = id => deleteDoc(doc(db, COLF, id));
+  setTimeout(() => window.__fotoMigrar && window.__fotoMigrar(), 1500);
+}
 
 const statusEl = document.createElement('span');
 statusEl.style.cssText = 'margin-left:6px;font-size:11px;cursor:pointer';
@@ -1156,7 +1307,7 @@ try{
     if (snap.metadata.hasPendingWrites) return;
     if (!ready && snap.metadata.fromCache && snap.empty) { setStatus('aguardando o servidor...'); return; }
     if (!ready) {
-      ready = true;
+      ready = true; ativarFotos();
       if (snap.empty) {
         // primeira vez: envia a programação inicial
         setStatus('primeira carga — enviando atividades...', '#e0a100');
