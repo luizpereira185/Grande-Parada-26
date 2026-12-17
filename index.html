@@ -136,6 +136,7 @@ svg{width:100%;height:auto;overflow:visible;display:block}
 details.det{margin-top:6px;font-size:11.5px}
 details.det summary{cursor:pointer;color:var(--accent);font-size:11px}
 details.det div{white-space:pre-wrap;margin-top:4px;color:var(--muted)}
+.delBtn{border-color:var(--red)!important;color:var(--red)!important;margin-left:6px!important}
 .editBtn{border:1px solid var(--accent);background:transparent;color:var(--accent);border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;margin-left:8px}
 .stp.adic{background:#8a3f97}
 .modalBg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto}
@@ -414,7 +415,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
     <div class="actionsrow">
       <button class="primary" id="edSave" type="button">💾 Salvar alterações</button>
       <button class="secondary" data-close="edBg" type="button">Cancelar</button>
-      <button class="delTask" id="edDel" type="button" hidden>🗑 Excluir atividade adicional</button>
+      <button class="delTask" id="edDel" type="button" hidden>🗑 Excluir atividade</button>
     </div>
   </div>
 </div>
@@ -537,7 +538,7 @@ try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r&&Array.isArray(r.
 if(!DB.tasks.length){
   try{DB.tasks=lerTabs(JSON.parse($('#seed').textContent)).rows.map(novaComPct)}catch(e){console.error(e)}
 }
-const EXCLUIDAS=new Set([]); // chaves de atividades a tirar de vez (vazio)
+const EXCLUIDAS=new Set(Array.isArray(DB.exc)?DB.exc:[]); // chaves de atividades excluídas na tela (não voltam com a planilha)
 const dirty=new Set();
 function tirarExcluidas(){
   for(const t of DB.tasks){const u=unifLider(t.lider);if(u!==t.lider)t.lider=u}
@@ -861,7 +862,7 @@ function rowHtml(t){
       </div>
     </div>
     <div class="bar"><i data-barfor="${id}" style="width:${+t.pct||0}%"></i></div>
-    <div class="upd">${t.upd?`🕒 Atualizado em ${fmtDT(t.upd)}${t.updBy?' por '+esc(t.updBy):''} · ${(t.hist||[]).length} lançamento(s)`:'Sem lançamento ainda'}${(t.hist||[]).length?` · <span class="lnk" data-undo="${id}">desfazer último</span>`:''}<button class="editBtn noprint" data-edit="${id}" type="button">✏️ Alterar</button></div>
+    <div class="upd">${t.upd?`🕒 Atualizado em ${fmtDT(t.upd)}${t.updBy?' por '+esc(t.updBy):''} · ${(t.hist||[]).length} lançamento(s)`:'Sem lançamento ainda'}${(t.hist||[]).length?` · <span class="lnk" data-undo="${id}">desfazer último</span>`:''}<button class="editBtn noprint" data-edit="${id}" type="button">✏️ Alterar</button><button class="editBtn delBtn noprint" data-del="${id}" type="button" title="Excluir esta atividade">🗑️ Excluir</button></div>
     ${(t.det||t.exec||t.rec||t.ptw||t.pedido)?`<details class="det"><summary>Detalhes da programação</summary><div>${t.exec?'<b>Executante(s):</b> '+esc(t.exec)+'\n':''}${t.rec?'<b>Recursos:</b> '+esc(t.rec)+'\n':''}${t.ptw?'<b>PTW:</b> '+esc(t.ptw)+'  ':''}${t.pedido&&t.pedido!=='N/A'?'<b>Pedido:</b> '+esc(t.pedido)+'  ':''}${t.plano&&t.plano!=='N/A'?'<b>Plano:</b> '+esc(t.plano):''}${t.det?'\n\n'+esc(t.det):''}</div></details>`:''}
     <div class="obsRow">
       <input type="text" data-obs="${id}" placeholder="Observações..." value="${esc(t.obs)}">
@@ -959,7 +960,7 @@ function abrirEditor(){
   for(const [k,f] of Object.entries(EF))$('#'+k).value=t[f]??'';
   if(t.semData){$('#eIni').value='';$('#eFim').value=''}
   $('#edTitle').textContent=(t.manual?'Alterar atividade adicional':'Alterar atividade')+(t.item!==''&&t.item!=null?' #'+t.item:'');
-  $('#edDel').hidden=!t.manual;
+  $('#edDel').hidden=false;
   abrir('edBg');setTimeout(()=>$('#eName').focus(),50);
 }
 $('#edSave').onclick=()=>{
@@ -974,14 +975,17 @@ $('#edSave').onclick=()=>{
   Object.assign(t,v,{edited:Date.now(),semData:false});
   save([t.id]);fechar('edBg');fillFilters();renderAll();
 };
-$('#edDel').onclick=()=>{
-  const t=byId(edId);if(!t||!t.manual)return;
-  if(!confirm(`Excluir a atividade adicional "${t.name}"?`))return;
-  DB.tasks=DB.tasks.filter(x=>x.id!==t.id);persistLocal();if(window.__fbDelete)window.__fbDelete(t.id);
-  fechar('edBg');fillFilters();renderAll();
-};
+// excluir qualquer atividade (da planilha ou adicional) para todos os usuários
+function excluirAtv(id){const t=byId(id);if(!t)return false;
+  const lan=(t.hist||[]).some(h=>h.by!=='Planilha');
+  if(!confirm(`Excluir a atividade "${t.name}" para TODOS os usuários?${lan?'\n\nEla já tem lançamento de %, que será apagado junto.':''}${t.manual?'':'\n\nEla não volta quando a planilha for carregada de novo.'}`))return false;
+  DB.tasks=DB.tasks.filter(x=>x.id!==t.id);dirty.delete(t.id);
+  if(!t.manual&&t.key){EXCLUIDAS.add(t.key);DB.exc=[...EXCLUIDAS];if(window.__fbTomb)window.__fbTomb(t.id,t.key)}
+  persistLocal();if(window.__fbDelete)window.__fbDelete(t.id);fillFilters();renderAll();return true}
+$('#edDel').onclick=()=>{if(excluirAtv(edId))fechar('edBg')};
 document.addEventListener('click',e=>{
   const ed=e.target.closest('[data-edit]');if(ed){pedirEdicao(ed.dataset.edit);return}
+  const dl=e.target.closest('[data-del]');if(dl){excluirAtv(dl.dataset.del);return}
   const c=e.target.closest('[data-close]');if(c){fechar(c.dataset.close);return}
   if(e.target.classList&&e.target.classList.contains('modalBg'))e.target.hidden=true;
 });
@@ -1352,15 +1356,18 @@ window.__invDirty=()=>{const a=[...dirty];dirty.clear();return a};
 window.__invRequeue=ids=>ids.forEach(i=>dirty.add(i));
 window.__invApply=(changes,full)=>{
   if(full){const loc=new Map(DB.tasks.map(t=>[t.id,t]));
+    for(const c of changes)if(!c.removed&&c.data&&c.data.excluida&&c.data.key)EXCLUIDAS.add(c.data.key);
+    changes=changes.filter(c=>!(c.data&&c.data.excluida));
     DB.tasks=changes.filter(c=>!c.removed).map(c=>dirty.has(c.id)&&loc.get(c.id)?loc.get(c.id):c.data);
     for(const id of dirty)if(!DB.tasks.some(t=>t.id===id)&&loc.get(id))DB.tasks.push(loc.get(id))}
   else for(const c of changes){
+    if(c.data&&c.data.excluida){if(!c.removed&&c.data.key)EXCLUIDAS.add(c.data.key);continue}
     const i=DB.tasks.findIndex(t=>t.id===c.id);
     if(c.removed){if(i>=0)DB.tasks.splice(i,1)}
     else if(dirty.has(c.id)){/* edição local pendente tem prioridade */}
     else if(i>=0)DB.tasks[i]=c.data;else DB.tasks.push(c.data);
   }
-  tirarExcluidas();
+  DB.exc=[...EXCLUIDAS];tirarExcluidas();
   const mud=[...new Set([...syncAndaimes(),...syncDatasSeed(),...limitarDatas()])];if(mud.length)save(mud);else persistLocal();
   fillFilters();renderAll();
 };
@@ -1574,6 +1581,9 @@ try{
     setStatus('sincronizado', '#5bb947');
   };
   window.__fbDelete = id => { if(ready) deleteDoc(doc(db, COL, id)).catch(e=>setStatus(errMsg(e), '#d64545')); };
+  // marca de exclusão: impede que a atividade volte pela planilha/sincronização em qualquer navegador
+  window.__fbTomb = (id, key, n=0) => { if(!ready){ if(n<40) setTimeout(()=>window.__fbTomb(id,key,n+1), 3000); return; }
+    setDoc(doc(db, COL, 'x_'+id), {id:'x_'+id, key, excluida:true, _syncAt: serverTimestamp()}).catch(e=>setStatus(errMsg(e), '#d64545')); };
   statusEl.onclick = () => { if(ready){ window.__invRequeue(window.__invGet().tasks.map(t=>t.id)); flush(); } else location.reload(); };
   setTimeout(()=>{ if(!ready) setStatus('sem resposta após 12 s — trabalhando só neste navegador', '#e0a100'); }, 12000);
 
