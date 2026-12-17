@@ -150,6 +150,7 @@ details.det div{white-space:pre-wrap;margin-top:4px;color:var(--muted)}
 .tp-mand{background:#f1e6f6;color:#6b2f7a;border-color:#d2b0e0}
 .tp-and{background:#e3f4fc;color:#0b5f86;border-color:#9fd6f0}
 @media (prefers-color-scheme: dark){.tp-perf{background:#3a2a10;color:#ffc773}.tp-mand{background:#2f1d36;color:#e0b6f0}.tp-and{background:#10303d;color:#8fd6f5}}
+.tp-iti{background:#e6f6e1;color:#2e6b1f;border-color:#a8d99a}@media (prefers-color-scheme: dark){.tp-iti{background:#173016;color:#9fe08c}}.area.tipo-iti{border-left-color:var(--dsm-green)!important}
 .area.tipo-perf{border-left-color:var(--dsm-orange)!important}.area.tipo-mand{border-left-color:var(--dsm-purple)!important}.area.tipo-and{border-left-color:var(--dsm-cyan)!important}
 .tag.semdata{border-color:var(--red);color:var(--red);font-weight:700}
 .turnoHoje{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}
@@ -230,7 +231,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
       <label>Líder<select id="fLider"></select></label>
       <div class="fl">Dia(s)<div class="msel" id="fDiaBox"><button type="button" class="mselBtn" id="fDiaBtn">Todos os dias</button><div class="mselPop" id="fDiaPop" hidden></div></div></div>
       <label>Área<select id="fArea"></select></label>
-      <label>Tipo<select id="fTipo"></select></label>
+      <div class="fl">Tipo(s)<div class="msel" id="fTipoBox"><button type="button" class="mselBtn" id="fTipoBtn">Todos os tipos</button><div class="mselPop" id="fTipoPop" hidden></div></div></div>
       <label>Turno<select id="fTurno"></select></label>
       <button class="secondary" id="clearF" type="button">Limpar filtros</button>
     </div>
@@ -443,8 +444,8 @@ function lerTabs(tabs){
     if(n==='performance'){out.push(...linhasTab(tab,'PERFORMANCE','P'));usou.push(tab.name)}
     else if(n.startsWith('mandatorio')){out.push(...linhasTab(tab,'MANDATÓRIO','M'));usou.push(tab.name)}
     else if(n==='andaimes'){out.push(...linhasAnd(tab.data));usou.push(tab.name)}}
-  if(!out.length){const tb=pickTable(tabs);return {rows:withKeys(linhas(tb,{})),nome:tb.name}}
-  return {rows:withKeys(out),nome:usou.join(', ')};
+  if(!out.length){const tb=pickTable(tabs);return {rows:withKeys(linhas(tb,{}).filter(r=>!isEndress(r))),nome:tb.name}}
+  return {rows:withKeys(out.filter(r=>!isEndress(r))),nome:usou.join(', ')};
 }
 function novaComPct(r){
   const t=newTask(r);
@@ -473,6 +474,7 @@ if(!DB.tasks.length){
 const EXCLUIDAS=new Set([]); // chaves de atividades a tirar de vez (vazio)
 const dirty=new Set();
 function tirarExcluidas(){
+  if(DB.tasks.some(isEndress)){DB.tasks=DB.tasks.filter(t=>!isEndress(t));persistLocal()}
   const fora=DB.tasks.filter(t=>EXCLUIDAS.has(t.key));
   if(!fora.length)return;
   DB.tasks=DB.tasks.filter(t=>!EXCLUIDAS.has(t.key));
@@ -519,7 +521,13 @@ function turnoDe(t){const s=norm(t.turno);if(!s)return '0';
   if(/(^|\D)1(\D|$)/.test(s))return '1';
   return '0';}
 function passTurno(t){return !F.turno||turnoDe(t)===F.turno}
-function passTipo(t){return (!F.tipo||eqN(t.tipo,F.tipo))&&passTurno(t)}
+// NR-13 = atividades do fornecedor ITI; entra como opção extra no filtro de tipo
+// Endress Hauser fica fora das atividades (só oculta aqui; não apaga nada do Firebase)
+function isEndress(t){return /endress|hauser/.test(norm(t.forn))}
+function isITI(t){return /(^|[^a-z])iti([^a-z]|$)/.test(norm(t.forn))}
+function selTipos(){return F.tipo?F.tipo.split('|').filter(Boolean):[]}
+function tipoOk(t,v){return v==='NR-13'?isITI(t):eqN(t.tipo,v)}
+function passTipo(t){const st=selTipos();return (!st.length||st.some(v=>tipoOk(t,v)))&&passTurno(t)}
 function eqN(a,b){return norm(a)===norm(b)}
 function inDay(t,k){return String(k).split(',').some(d=>t.ini<=d&&(t.fim||t.ini)>=d)}
 function selDias(){return F.dia?F.dia.split(',').filter(Boolean).sort():[]}
@@ -544,7 +552,10 @@ function fillFilters(){
   setOpts($('#fArea'),'<option value="">Todas as áreas</option>'+ar.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join(''),F.area);
   const tps=uniq(DB.tasks.map(t=>t.tipo));
   setOpts($('#fTurno'),'<option value="">Todos os turnos</option>'+['1','2','0'].map(k=>`<option value="${k}">${TURNO_TXT[k]}</option>`).join(''),F.turno);
-  setOpts($('#fTipo'),'<option value="">Todos os tipos</option>'+tps.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join(''),F.tipo);
+  const tOpts=[...tps];if(DB.tasks.some(isITI)){const i=tOpts.findIndex(x=>tipoCls(x)==='mand');tOpts.splice(i>=0?i+1:tOpts.length,0,'NR-13')}
+  const st=selTipos().filter(v=>tOpts.some(x=>eqN(x,v)));F.tipo=st.join('|');
+  $('#fTipoPop').innerHTML='<div class="acts"><button type="button" data-tacao="todos">Marcar todos</button><button type="button" data-tacao="limpar">Limpar</button></div>'+tOpts.map(l=>`<label class="opt"><input type="checkbox" value="${esc(l)}" ${st.some(v=>eqN(v,l))?'checked':''}>${esc(l)}</label>`).join('');
+  $('#fTipoBtn').textContent=!st.length?'Todos os tipos':st.join(' + ');
   const sd=selDias().filter(k=>dd.includes(k));F.dia=sd.join(',');
   $('#fDiaPop').innerHTML='<div class="acts"><button type="button" data-dacao="todos">Marcar todos</button><button type="button" data-dacao="limpar">Limpar</button></div>'+dd.map(k=>`<label class="opt"><input type="checkbox" value="${k}" ${sd.includes(k)?'checked':''}>${fmtDay(k)}${k===todayKey()?' (hoje)':''}</label>`).join('');
   $('#fDiaBtn').textContent=!sd.length?'Todos os dias':(sd.length===1?fmtDay(sd[0]):(sd.length<=3?`Acumulado: ${fmtDias()}`:fmtDias()));
@@ -554,7 +565,7 @@ function fillFilters(){
   setOpts($('#whoSel'),'<option value="">— escolha seu nome —</option>'+lid.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('')+'<option value="PPCM">PPCM / Planejamento (ver todos)</option>',who);
   if(dd.length)$('#subInfo').firstChild&&($('#subInfo').childNodes[0].textContent='Grande Parada 26/27 · Mairinque');
 }
-function setF(k,v){F[k]=v;if(k==='dia'){fillFilters();renderAll();return}const sel=$('#f'+k[0].toUpperCase()+k.slice(1)),o=[...sel.options].find(x=>norm(x.value)===norm(v));sel.value=o?o.value:'';renderAll()}
+function setF(k,v){F[k]=v;if(k==='dia'||k==='tipo'){fillFilters();renderAll();return}const sel=$('#f'+k[0].toUpperCase()+k.slice(1)),o=[...sel.options].find(x=>norm(x.value)===norm(v));sel.value=o?o.value:'';renderAll()}
 $('#fLider').onchange=e=>setF('lider',e.target.value);
 $('#fDiaBtn').onclick=e=>{e.stopPropagation();$('#fDiaPop').hidden=!$('#fDiaPop').hidden};
 $('#fDiaPop').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-dacao]');
@@ -562,7 +573,11 @@ $('#fDiaPop').addEventListener('click',e=>{e.stopPropagation();const b=e.target.
 $('#fDiaPop').addEventListener('change',()=>setF('dia',[...$('#fDiaPop').querySelectorAll('input:checked')].map(i=>i.value).join(',')));
 document.addEventListener('click',e=>{if(!e.target.closest('#fDiaBox'))$('#fDiaPop').hidden=true});
 $('#fArea').onchange=e=>setF('area',e.target.value);
-$('#fTipo').onchange=e=>setF('tipo',e.target.value);
+$('#fTipoBtn').onclick=e=>{e.stopPropagation();$('#fTipoPop').hidden=!$('#fTipoPop').hidden};
+$('#fTipoPop').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-tacao]');
+  if(b){setF('tipo',b.dataset.tacao==='todos'?[...$('#fTipoPop').querySelectorAll('input')].map(i=>i.value).join('|'):'')}});
+$('#fTipoPop').addEventListener('change',()=>setF('tipo',[...$('#fTipoPop').querySelectorAll('input:checked')].map(i=>i.value).join('|')));
+document.addEventListener('click',e=>{if(!e.target.closest('#fTipoBox'))$('#fTipoPop').hidden=true});
 $('#fTurno').onchange=e=>setF('turno',e.target.value);
 $('#clearF').onclick=()=>{F.lider=F.dia=F.area=F.tipo=F.turno='';fillFilters();renderAll()};
 
@@ -670,7 +685,7 @@ function chartInner(tasks){
     (rl.length>1?`<path d="${rp}" fill="none" stroke="var(--actual)" stroke-width="2.8" stroke-linejoin="round"/>`+dots(rl,'var(--actual)',true,false):'');
 }
 function filtText(){
-  const p=[];if(F.lider)p.push('Líder: '+F.lider);if(F.dia)p.push((selDias().length>1?'Acumulado: ':'Dia: ')+fmtDias());if(F.area)p.push('Área: '+F.area);if(F.tipo)p.push('Tipo: '+F.tipo);if(F.turno)p.push(TURNO_TXT[F.turno]);
+  const p=[];if(F.lider)p.push('Líder: '+F.lider);if(F.dia)p.push((selDias().length>1?'Acumulado: ':'Dia: ')+fmtDias());if(F.area)p.push('Área: '+F.area);if(F.tipo)p.push('Tipo: '+selTipos().join(' + '));if(F.turno)p.push(TURNO_TXT[F.turno]);
   return p.length?p.join(' · '):'Todas as atividades da Grande Parada';
 }
 
@@ -687,8 +702,9 @@ function renderPainel(){
     <div class="card" style="border-top-color:${st.cor}"><b style="font-size:16px;color:${st.cor}">${st.label}</b><span>${st.det||'Status'}</span></div>`;
   // cartões por tipo (respeitam líder, dia e área)
   const baseT=DB.tasks.filter(t=>(!F.lider||eqN(t.lider,F.lider))&&(!F.dia||inDay(t,F.dia))&&(!F.area||eqN(t.area,F.area)));
-  $('#tipos').innerHTML=uniq(baseT.map(t=>t.tipo)).map(a=>{const x=baseT.filter(t=>eqN(t.tipo,a)),r=realNow(x),m=metaHoje(x),ok=x.filter(t=>t.pct>=100).length,lt=x.filter(t=>stAtv(t).k==='late').length;
-    return `<div class="area tipo-${tipoCls(a)} ${eqN(F.tipo,a)?'sel':''}" data-tipo="${esc(a)}" title="Clique para filtrar"><div class="t"><span class="tp tp-${tipoCls(a)}">${esc(a)}</span></div>
+  const tCards=uniq(baseT.map(t=>t.tipo));if(baseT.some(isITI)){const i=tCards.findIndex(x=>tipoCls(x)==='mand');tCards.splice(i>=0?i+1:tCards.length,0,'NR-13')}
+  $('#tipos').innerHTML=tCards.map(a=>{const iti=a==='NR-13',cls=iti?'iti':tipoCls(a),x=baseT.filter(t=>tipoOk(t,a)),r=realNow(x),m=metaHoje(x),ok=x.filter(t=>t.pct>=100).length,lt=x.filter(t=>stAtv(t).k==='late').length;
+    return `<div class="area tipo-${cls} ${selTipos().some(v=>eqN(v,a))?'sel':''}" data-tipo="${esc(a)}" title="${iti?'NR-13: somente atividades do fornecedor ITI · ':''}Clique para filtrar"><div class="t"><span class="tp tp-${cls}">${esc(a)}</span></div>
       <div class="v"><b>${r.toFixed(0)}%</b><span>meta hoje ${m.toFixed(0)}%<br>${ok}/${x.length} concl.${lt?` · <span style="color:var(--red);font-weight:700;font-size:10.5px">${lt} atras.</span>`:''}</span></div>
       <div class="mini"><i style="width:${r}%"></i><u style="left:${m}%"></u></div></div>`}).join('');
   // cartões por área (respeitam líder, dia e tipo)
@@ -721,7 +737,7 @@ document.addEventListener('click',e=>{
   const l=e.target.closest('[data-lider]');if(l){setF('lider',F.lider===l.dataset.lider?'':l.dataset.lider);return}
   const d=e.target.closest('[data-dia]');if(d){const sd=selDias(),k=d.dataset.dia;setF('dia',(sd.includes(k)?sd.filter(x=>x!==k):[...sd,k]).sort().join(','));return}
   const ar=e.target.closest('[data-area]');if(ar){setF('area',eqN(F.area,ar.dataset.area)?'':ar.dataset.area);return}
-  const tp=e.target.closest('[data-tipo]');if(tp){setF('tipo',eqN(F.tipo,tp.dataset.tipo)?'':tp.dataset.tipo);return}
+  const tp=e.target.closest('[data-tipo]');if(tp){const st=selTipos(),k=tp.dataset.tipo;setF('tipo',(st.some(v=>eqN(v,k))?st.filter(v=>!eqN(v,k)):[...st,k]).join('|'));return}
 });
 
 /* ===================== atividades ===================== */
@@ -938,7 +954,7 @@ function linhas(tb,opt){
 $('#sheetFile').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;$('#importMsg').textContent='Lendo a planilha...';
   try{
-    const lt=await lerArquivo(f),rows=lt.rows.filter(r=>!EXCLUIDAS.has(r.key)),have=new Map(DB.tasks.map(t=>[t.key,t]));
+    const lt=await lerArquivo(f),rows=lt.rows.filter(r=>!EXCLUIDAS.has(r.key)&&!isEndress(r)),have=new Map(DB.tasks.map(t=>[t.key,t]));
     const novas=rows.filter(r=>!have.has(r.key)),atual=rows.filter(r=>have.has(r.key));
     const keys=new Set(rows.map(r=>r.key)),fora=DB.tasks.filter(t=>!t.manual&&!keys.has(t.key));
     PEND={rows,fora};
@@ -1228,7 +1244,7 @@ const calmo=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let lastX=innerWidth/2,lastY=innerHeight/2;
 document.addEventListener('pointerdown',e=>{lastX=e.clientX;lastY=e.clientY;
   if(calmo)return;
-  const host=e.target.closest('button,.area,.card,.day,.quick');if(!host||host.closest('#fDiaPop'))return;
+  const host=e.target.closest('button,.area,.card,.day,.quick');if(!host||host.closest('#fDiaPop,#fTipoPop'))return;
   host.classList.add('rippleHost');
   const r=host.getBoundingClientRect(),s=Math.max(r.width,r.height)*2.2,sp=document.createElement('span');
   sp.className='rip';sp.style.cssText=`width:${s}px;height:${s}px;left:${e.clientX-r.left-s/2}px;top:${e.clientY-r.top-s/2}px`;
