@@ -150,6 +150,7 @@ details.det div{white-space:pre-wrap;margin-top:4px;color:var(--muted)}
 .tp-mand{background:#f1e6f6;color:#6b2f7a;border-color:#d2b0e0}
 .tp-and{background:#e3f4fc;color:#0b5f86;border-color:#9fd6f0}
 @media (prefers-color-scheme: dark){.tp-perf{background:#3a2a10;color:#ffc773}.tp-mand{background:#2f1d36;color:#e0b6f0}.tp-and{background:#10303d;color:#8fd6f5}}
+.nr13{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:7px;padding:4px 6px;border-top:1px dashed var(--border);border-radius:6px;font-size:10.5px;color:var(--muted)}.nr13 b{font-size:13px;color:var(--fg)}.nr13>span:last-child{white-space:nowrap}.nr13:hover{background:var(--bg)}.nr13.sel{outline:2px solid var(--accent)}
 .tp-iti{background:#e6f6e1;color:#2e6b1f;border-color:#a8d99a}@media (prefers-color-scheme: dark){.tp-iti{background:#173016;color:#9fe08c}}.area.tipo-iti{border-left-color:var(--dsm-green)!important}
 .area.tipo-perf{border-left-color:var(--dsm-orange)!important}.area.tipo-mand{border-left-color:var(--dsm-purple)!important}.area.tipo-and{border-left-color:var(--dsm-cyan)!important}
 .tag.semdata{border-color:var(--red);color:var(--red);font-weight:700}
@@ -369,6 +370,9 @@ const DIAS=['dom','seg','ter','qua','qui','sex','sáb'];
 function esc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
 function norm(s){return String(s==null?'':s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/\s+/g,' ').trim()}
 function clean(s){return String(s==null?'':s).replace(/\s+/g,' ').trim()}
+// líder: "Evandro" sozinho, "Rafael Scocca" sozinho ou a dupla em qualquer ordem -> um nome só
+const LIDER_DUPLA='RAFAEL SCOCCA / EVANDRO ARAUJO';
+function unifLider(l){const c=clean(l);return /evandro|scocca/i.test(c)?LIDER_DUPLA:c}
 function pad(n){return String(n).padStart(2,'0')}
 function clamp(v,a,b){return Math.min(b,Math.max(a,v))}
 function hashId(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;return 'a'+h.toString(36)}
@@ -444,8 +448,8 @@ function lerTabs(tabs){
     if(n==='performance'){out.push(...linhasTab(tab,'PERFORMANCE','P'));usou.push(tab.name)}
     else if(n.startsWith('mandatorio')){out.push(...linhasTab(tab,'MANDATÓRIO','M'));usou.push(tab.name)}
     else if(n==='andaimes'){out.push(...linhasAnd(tab.data));usou.push(tab.name)}}
-  if(!out.length){const tb=pickTable(tabs);return {rows:withKeys(linhas(tb,{}).filter(r=>!isEndress(r))),nome:tb.name}}
-  return {rows:withKeys(out.filter(r=>!isEndress(r))),nome:usou.join(', ')};
+  if(!out.length){const tb=pickTable(tabs);return {rows:withKeys(linhas(tb,{})),nome:tb.name}}
+  return {rows:withKeys(out),nome:usou.join(', ')};
 }
 function novaComPct(r){
   const t=newTask(r);
@@ -464,7 +468,7 @@ function withKeys(rows){
     return {...r,key,id:hashId(key)};
   });
 }
-function newTask(r){r={...r,ini:r.ini>FIM_INV?FIM_INV:r.ini,fim:((r.fim||r.ini)>FIM_INV?FIM_INV:(r.fim||r.ini))};return {id:r.id,key:r.key,item:r.item??'',forn:r.forn||'',pedido:r.pedido||'',tipo:r.tipo||'',lider:clean(r.lider),turno:r.turno||'',ptw:r.ptw||'',ordem:r.ordem||'',plano:r.plano||'',area:clean(r.area),equip:r.equip||'',name:r.name,det:r.det||'',hh:+r.hh||0,qnt:r.qnt||'',exec:r.exec||'',rec:r.rec||'',ini:r.ini,fim:r.fim||r.ini,pct:0,hist:[],upd:null,updBy:'',obs:'',acao:'',foto:null,manual:!!r.manual,semData:!!r.semData}}
+function newTask(r){r={...r,ini:r.ini>FIM_INV?FIM_INV:r.ini,fim:((r.fim||r.ini)>FIM_INV?FIM_INV:(r.fim||r.ini))};return {id:r.id,key:r.key,item:r.item??'',forn:r.forn||'',pedido:r.pedido||'',tipo:r.tipo||'',lider:unifLider(r.lider),turno:r.turno||'',ptw:r.ptw||'',ordem:r.ordem||'',plano:r.plano||'',area:clean(r.area),equip:r.equip||'',name:r.name,det:r.det||'',hh:+r.hh||0,qnt:r.qnt||'',exec:r.exec||'',rec:r.rec||'',ini:r.ini,fim:r.fim||r.ini,pct:0,hist:[],upd:null,updBy:'',obs:'',acao:'',foto:null,manual:!!r.manual,semData:!!r.semData}}
 
 let DB={tasks:[]};
 try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r&&Array.isArray(r.tasks))DB=r}catch(e){}
@@ -474,7 +478,7 @@ if(!DB.tasks.length){
 const EXCLUIDAS=new Set([]); // chaves de atividades a tirar de vez (vazio)
 const dirty=new Set();
 function tirarExcluidas(){
-  if(DB.tasks.some(isEndress)){DB.tasks=DB.tasks.filter(t=>!isEndress(t));persistLocal()}
+  for(const t of DB.tasks){const u=unifLider(t.lider);if(u!==t.lider)t.lider=u}
   const fora=DB.tasks.filter(t=>EXCLUIDAS.has(t.key));
   if(!fora.length)return;
   DB.tasks=DB.tasks.filter(t=>!EXCLUIDAS.has(t.key));
@@ -522,16 +526,16 @@ function turnoDe(t){const s=norm(t.turno);if(!s)return '0';
   return '0';}
 function passTurno(t){return !F.turno||turnoDe(t)===F.turno}
 // NR-13 = atividades do fornecedor ITI; entra como opção extra no filtro de tipo
-// Endress Hauser fica fora das atividades (só oculta aqui; não apaga nada do Firebase)
-function isEndress(t){return /endress|hauser/.test(norm(t.forn))}
 function isITI(t){return /(^|[^a-z])iti([^a-z]|$)/.test(norm(t.forn))}
 function selTipos(){return F.tipo?F.tipo.split('|').filter(Boolean):[]}
 function tipoOk(t,v){return v==='NR-13'?isITI(t):eqN(t.tipo,v)}
 function passTipo(t){const st=selTipos();return (!st.length||st.some(v=>tipoOk(t,v)))&&passTurno(t)}
 function eqN(a,b){return norm(a)===norm(b)}
-function inDay(t,k){return String(k).split(',').some(d=>t.ini<=d&&(t.fim||t.ini)>=d)}
-function selDias(){return F.dia?F.dia.split(',').filter(Boolean).sort():[]}
-function fmtDias(){const d=selDias();if(d.length===1)return fmtDay(d[0]);
+function inDay(t,k){return String(k).split(',').some(d=>d==='semdata'?!!t.semData:(!t.semData&&t.ini<=d&&(t.fim||t.ini)>=d))}
+function semSel(){return String(F.dia).split(',').includes('semdata')}
+function selDias(){return F.dia?F.dia.split(',').filter(k=>k&&k!=='semdata').sort():[]}
+function fmtDias(){const d=selDias(),sm=semSel()?(d.length?' + Sem data':'Sem data'):'';if(!d.length)return sm;return fmtDias0(d)+sm}
+function fmtDias0(d){if(d.length===1)return fmtDay(d[0]);
   if(d.length<=3)return d.map(k=>fmtDate(k)).join(', ');
   return `${d.length} dias · ${fmtDate(d[0])} a ${fmtDate(d[d.length-1])}`}
 function filtered(){
@@ -539,7 +543,7 @@ function filtered(){
 }
 function allDays(tasks){
   const set=new Set();
-  for(const t of tasks){let k=t.ini;const f=t.fim||t.ini;let g=0;while(k<=f&&g<60){set.add(k);k=keyOf(dayMs(k)+36e5*30);g++}}
+  for(const t of tasks){if(t.semData)continue;let k=t.ini;const f=t.fim||t.ini;let g=0;while(k<=f&&g<60){set.add(k);k=keyOf(dayMs(k)+36e5*30);g++}}
   return [...set].sort();
 }
 function uniq(a){const m=new Map();for(const v of a){const c=clean(v);if(c&&!m.has(norm(c)))m.set(norm(c),c)}return [...m.values()].sort()}
@@ -556,12 +560,12 @@ function fillFilters(){
   const st=selTipos().filter(v=>tOpts.some(x=>eqN(x,v)));F.tipo=st.join('|');
   $('#fTipoPop').innerHTML='<div class="acts"><button type="button" data-tacao="todos">Marcar todos</button><button type="button" data-tacao="limpar">Limpar</button></div>'+tOpts.map(l=>`<label class="opt"><input type="checkbox" value="${esc(l)}" ${st.some(v=>eqN(v,l))?'checked':''}>${esc(l)}</label>`).join('');
   $('#fTipoBtn').textContent=!st.length?'Todos os tipos':st.join(' + ');
-  const sd=selDias().filter(k=>dd.includes(k));F.dia=sd.join(',');
-  $('#fDiaPop').innerHTML='<div class="acts"><button type="button" data-dacao="todos">Marcar todos</button><button type="button" data-dacao="limpar">Limpar</button></div>'+dd.map(k=>`<label class="opt"><input type="checkbox" value="${k}" ${sd.includes(k)?'checked':''}>${fmtDay(k)}${k===todayKey()?' (hoje)':''}</label>`).join('');
-  $('#fDiaBtn').textContent=!sd.length?'Todos os dias':(sd.length===1?fmtDay(sd[0]):(sd.length<=3?`Acumulado: ${fmtDias()}`:fmtDias()));
+  const sd=selDias().filter(k=>dd.includes(k)),nSem=DB.tasks.filter(t=>t.semData).length,sm=semSel()&&nSem>0;F.dia=[...sd,...(sm?['semdata']:[])].join(',');
+  $('#fDiaPop').innerHTML='<div class="acts"><button type="button" data-dacao="todos">Marcar todos</button><button type="button" data-dacao="limpar">Limpar</button></div>'+(nSem?`<label class="opt" style="color:var(--red);font-weight:700"><input type="checkbox" value="semdata" ${sm?'checked':''}>Sem data (${nSem})</label>`:'')+dd.map(k=>`<label class="opt"><input type="checkbox" value="${k}" ${sd.includes(k)?'checked':''}>${fmtDay(k)}${k===todayKey()?' (hoje)':''}</label>`).join('');
+  $('#fDiaBtn').textContent=!sd.length?(sm?'Sem data':'Todos os dias'):(sd.length===1&&!sm?fmtDay(sd[0]):(sd.length<=3?`Acumulado: ${fmtDias()}`:fmtDias()));
   $('#lideresList').innerHTML=lid.map(l=>`<option value="${esc(l)}">`).join('');
   $('#areasList').innerHTML=ar.map(l=>`<option value="${esc(l)}">`).join('');
-  const who=localStorage.getItem(WHO_KEY)||'';
+  const who=unifLider(localStorage.getItem(WHO_KEY)||'');
   setOpts($('#whoSel'),'<option value="">— escolha seu nome —</option>'+lid.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join('')+'<option value="PPCM">PPCM / Planejamento (ver todos)</option>',who);
   if(dd.length)$('#subInfo').firstChild&&($('#subInfo').childNodes[0].textContent='Grande Parada 26/27 · Mairinque');
 }
@@ -592,15 +596,18 @@ function segs(t){
 }
 function win(t){const s=segs(t);return s.length?[s[0][0],s[s.length-1][1]]:[dayMs(t.ini),dayMs(t.ini)+864e5]}
 function frac(t,T){let tot=0,done=0;for(const [a,b] of segs(t)){tot+=b-a;done+=clamp(T-a,0,b-a)}return tot?done/tot:0}
+// atividades sem data ficam fora do planejado x real até ganharem data
+function comData(tasks){const d=tasks.filter(t=>!t.semData);return d}
 function plannedAt(tasks,T){
-  if(!tasks.length)return 0;
+  tasks=comData(tasks);if(!tasks.length)return 0;
   let s=0;for(const t of tasks)s+=frac(t,T);
   return s/tasks.length*100;
 }
 // % de uma atividade em um instante, pelo histórico de lançamentos
 function pctAt(t,T){let p=0;for(const h of (t.hist||[]))if(h.t<=T)p=h.p;else break;return p}
-function realNow(tasks){return tasks.length?tasks.reduce((a,t)=>a+(+t.pct||0),0)/tasks.length:0}
+function realNow(tasks){tasks=comData(tasks);return tasks.length?tasks.reduce((a,t)=>a+(+t.pct||0),0)/tasks.length:0}
 function realSeries(tasks){
+  tasks=comData(tasks);
   const n=tasks.length||1,cur=new Map(),ev=[];
   for(const t of tasks)for(const h of (t.hist||[]))ev.push({t:h.t,id:t.id,p:h.p});
   ev.sort((a,b)=>a.t-b.t);
@@ -610,6 +617,7 @@ function realSeries(tasks){
   return pts;
 }
 function range(tasks){
+  tasks=comData(tasks);
   if(!tasks.length){const d=dayMs(todayKey());return [d,d+864e5]}
   let a=Infinity,b=-Infinity;for(const t of tasks){const w=win(t);a=Math.min(a,w[0]);b=Math.max(b,w[1])}
   return [a,b];
@@ -621,6 +629,7 @@ function stAtv(t){
 }
 function stBase(t,p,h){
   if(p>=100)return {k:'ok',txt:'Concluída',cor:'#5bb947'};
+  if(t.semData)return p>0?{k:'and',txt:'Em andamento',cor:'#f5a01a'}:{k:'semdata',txt:'Sem data',cor:'#6b7280'};
   if((t.fim||t.ini)<h)return {k:'late',txt:'Atrasada',cor:'#d64545'};
   if(p>0)return {k:'and',txt:'Em andamento',cor:'#f5a01a'};
   if(t.ini<=h)return {k:'hoje',txt:'Programada p/ hoje',cor:'#1ea7e1'};
@@ -702,11 +711,14 @@ function renderPainel(){
     <div class="card" style="border-top-color:${st.cor}"><b style="font-size:16px;color:${st.cor}">${st.label}</b><span>${st.det||'Status'}</span></div>`;
   // cartões por tipo (respeitam líder, dia e área)
   const baseT=DB.tasks.filter(t=>(!F.lider||eqN(t.lider,F.lider))&&(!F.dia||inDay(t,F.dia))&&(!F.area||eqN(t.area,F.area)));
-  const tCards=uniq(baseT.map(t=>t.tipo));if(baseT.some(isITI)){const i=tCards.findIndex(x=>tipoCls(x)==='mand');tCards.splice(i>=0?i+1:tCards.length,0,'NR-13')}
+  const tCards=uniq(baseT.map(t=>t.tipo));
+  // NR-13 (fornecedor ITI) aparece dentro do card do Mandatório, no canto inferior
+  const nrBox=()=>{const y=baseT.filter(isITI);if(!y.length)return '';const r=realNow(y),ok=y.filter(t=>t.pct>=100).length,lt=y.filter(t=>stAtv(t).k==='late').length;
+    return `<div class="nr13 ${selTipos().some(v=>eqN(v,'NR-13'))?'sel':''}" data-tipo="NR-13" title="NR-13: somente atividades do fornecedor ITI · Clique para filtrar"><span class="tp tp-iti">NR-13</span><b>${r.toFixed(0)}%</b><span>${ok}/${y.length} concl.${lt?` · <span style="color:var(--red);font-weight:700">${lt} atras.</span>`:''}</span></div>`};
   $('#tipos').innerHTML=tCards.map(a=>{const iti=a==='NR-13',cls=iti?'iti':tipoCls(a),x=baseT.filter(t=>tipoOk(t,a)),r=realNow(x),m=metaHoje(x),ok=x.filter(t=>t.pct>=100).length,lt=x.filter(t=>stAtv(t).k==='late').length;
     return `<div class="area tipo-${cls} ${selTipos().some(v=>eqN(v,a))?'sel':''}" data-tipo="${esc(a)}" title="${iti?'NR-13: somente atividades do fornecedor ITI · ':''}Clique para filtrar"><div class="t"><span class="tp tp-${cls}">${esc(a)}</span></div>
       <div class="v"><b>${r.toFixed(0)}%</b><span>meta hoje ${m.toFixed(0)}%<br>${ok}/${x.length} concl.${lt?` · <span style="color:var(--red);font-weight:700;font-size:10.5px">${lt} atras.</span>`:''}</span></div>
-      <div class="mini"><i style="width:${r}%"></i><u style="left:${m}%"></u></div></div>`}).join('');
+      <div class="mini"><i style="width:${r}%"></i><u style="left:${m}%"></u></div>${cls==='mand'?nrBox():''}</div>`}).join('');
   // cartões por área (respeitam líder, dia e tipo)
   const baseA=DB.tasks.filter(t=>(!F.lider||eqN(t.lider,F.lider))&&(!F.dia||inDay(t,F.dia))&&passTipo(t));
   $('#areas').innerHTML=uniq(baseA.map(t=>t.area)).map(a=>{const x=baseA.filter(t=>eqN(t.area,a)),r=realNow(x),m=metaHoje(x),
@@ -718,7 +730,7 @@ function renderPainel(){
       <div class="mini"><i style="width:${r}%;background:${cor}"></i><u style="left:${m}%"></u></div></div>`}).join('');
   $('#chartTitle').textContent='Curva S — Planejado x Real'+(F.lider?' · '+F.lider:'')+(F.dia?' · '+(selDias().length>1?'acumulado · '+fmtDias():fmtDias()):'');
   const nUpd=tk.filter(t=>t.upd).length,lu=Math.max(0,...tk.map(t=>t.upd||0));
-  $('#chartSub').textContent=`${filtText()} · ${tk.length} atividades · ${nUpd} com lançamento${lu?` · último lançamento ${fmtDT(lu)}`:''}`;
+  $('#chartSub').textContent=`${filtText()} · ${tk.length} atividades${tk.some(t=>t.semData)?` (${tk.filter(t=>t.semData).length} sem data, fora da curva)`:''} · ${nUpd} com lançamento${lu?` · último lançamento ${fmtDT(lu)}`:''}`;
   $('#chart').innerHTML=chartInner(tk);
   // por líder (respeita dia/área, ignora o filtro de líder para comparar)
   const base=DB.tasks.filter(t=>(!F.area||eqN(t.area,F.area))&&(!F.dia||inDay(t,F.dia))&&passTipo(t));
@@ -735,7 +747,7 @@ function renderPainel(){
 }
 document.addEventListener('click',e=>{
   const l=e.target.closest('[data-lider]');if(l){setF('lider',F.lider===l.dataset.lider?'':l.dataset.lider);return}
-  const d=e.target.closest('[data-dia]');if(d){const sd=selDias(),k=d.dataset.dia;setF('dia',(sd.includes(k)?sd.filter(x=>x!==k):[...sd,k]).sort().join(','));return}
+  const d=e.target.closest('[data-dia]');if(d){const sd=selDias(),k=d.dataset.dia;setF('dia',[...(sd.includes(k)?sd.filter(x=>x!==k):[...sd,k]).sort(),...(semSel()?['semdata']:[])].join(','));return}
   const ar=e.target.closest('[data-area]');if(ar){setF('area',eqN(F.area,ar.dataset.area)?'':ar.dataset.area);return}
   const tp=e.target.closest('[data-tipo]');if(tp){const st=selTipos(),k=tp.dataset.tipo;setF('tipo',(st.some(v=>eqN(v,k))?st.filter(v=>!eqN(v,k)):[...st,k]).join('|'));return}
 });
@@ -754,11 +766,11 @@ function listaFiltrada(){
     if(f==='semdata'&&!t.semData)return false;
     if(q&&!norm([TURNO_TXT[turnoDe(t)],t.item,t.ordem,t.name,t.det,t.equip,t.area,t.lider,t.exec,t.forn,t.obs,t.acao,t.tipo].join(' ')).includes(q))return false;
     return true;
-  }).sort((a,b)=>a.ini.localeCompare(b.ini)||String(a.lider).localeCompare(b.lider)||(+a.item||0)-(+b.item||0));
+  }).sort((a,b)=>(!!a.semData-!!b.semData)||a.ini.localeCompare(b.ini)||String(a.lider).localeCompare(b.lider)||(+a.item||0)-(+b.item||0));
 }
 function rowHtml(t){
   const s=stAtv(t),id=esc(t.id);
-  const datas=fmtDay(t.ini)+((t.fim&&t.fim!==t.ini)?' → '+fmtDay(t.fim):'');
+  const datas=t.semData?'Sem data':fmtDay(t.ini)+((t.fim&&t.fim!==t.ini)?' → '+fmtDay(t.fim):'');
   return `<div class="row st-${s.k}" data-id="${id}">
     <div class="rowtop">
       <div class="info">
@@ -766,7 +778,7 @@ function rowHtml(t){
         <div class="meta">
           ${t.tipo?`<span class="tp tp-${tipoCls(t.tipo)}">${esc(t.tipo)}</span>`:''}${t.manual?'<span class="stp adic">Adicional</span>':''}<span class="stp" style="background:${s.cor}">${s.txt}</span>
           <span class="tag lider">${esc(t.lider||'sem líder')}</span>
-          <span class="tag">📅 ${datas}</span>${t.semData?'<span class="tag semdata" title="Sem data na planilha: entrou no 1º dia da parada">data a definir</span>':''}
+          <span class="tag">📅 ${datas}</span>${t.semData?'<span class="tag semdata" title="Sem data na planilha: não entra na curva nem nos dias até ganhar uma data">data a definir</span>':''}
           ${t.area?`<span class="tag">${esc(t.area)}</span>`:''}${t.equip?`<span class="tag">${esc(t.equip)}</span>`:''}
           ${t.ordem?`<span class="tag">Ordem ${esc(t.ordem)}</span>`:''}
           <select class="tsel tn-${turnoDe(t)}" data-turnosel="${id}" title="Turno da atividade${t.turnoOrig||t.turno?' (planilha: '+esc(t.turnoOrig||t.turno)+')':''}">${['1','2','0'].map(k=>`<option value="${k}" ${turnoDe(t)===k?'selected':''}>${k==='1'?'☀️ 1º turno':k==='2'?'🌙 2º turno':'Turno a definir'}</option>`).join('')}</select>${t.hh?`<span class="tag">${esc(t.hh)} HH</span>`:''}
@@ -876,6 +888,7 @@ const EF={eName:'name',eLider:'lider',eArea:'area',eEquip:'equip',eOrdem:'ordem'
 function abrirEditor(){
   const t=byId(edId);if(!t)return;
   for(const [k,f] of Object.entries(EF))$('#'+k).value=t[f]??'';
+  if(t.semData){$('#eIni').value='';$('#eFim').value=''}
   $('#edTitle').textContent=(t.manual?'Alterar atividade adicional':'Alterar atividade')+(t.item!==''&&t.item!=null?' #'+t.item:'');
   $('#edDel').hidden=!t.manual;
   abrir('edBg');setTimeout(()=>$('#eName').focus(),50);
@@ -883,13 +896,13 @@ function abrirEditor(){
 $('#edSave').onclick=()=>{
   const t=byId(edId);if(!t)return;
   const v={};for(const [k,f] of Object.entries(EF))v[f]=$('#'+k).value;
-  v.name=clean(v.name);v.lider=clean(v.lider).toUpperCase();v.area=clean(v.area).toUpperCase();
+  v.name=clean(v.name);v.lider=unifLider(clean(v.lider).toUpperCase());v.area=clean(v.area).toUpperCase();
   if(!v.name||!v.lider||!v.ini){alert('Preencha descrição, líder e data início.');return}
   if(!v.fim)v.fim=v.ini;if(v.fim<v.ini){alert('A data fim não pode ser antes da data início.');return}
   if(v.fim>FIM_INV||v.ini>FIM_INV){alert('A parada vai até 31/01/2027. Use uma data até lá.');return}
   v.hh=+v.hh||0;['equip','ordem','tipo','turno','forn','exec','rec'].forEach(f=>v[f]=clean(v[f]));v.det=String(v.det||'').trim();
   // id e chave continuam os mesmos: % lançado, histórico, observações e fotos ficam
-  Object.assign(t,v,{edited:Date.now()});
+  Object.assign(t,v,{edited:Date.now(),semData:false});
   save([t.id]);fechar('edBg');fillFilters();renderAll();
 };
 $('#edDel').onclick=()=>{
@@ -954,7 +967,7 @@ function linhas(tb,opt){
 $('#sheetFile').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;$('#importMsg').textContent='Lendo a planilha...';
   try{
-    const lt=await lerArquivo(f),rows=lt.rows.filter(r=>!EXCLUIDAS.has(r.key)&&!isEndress(r)),have=new Map(DB.tasks.map(t=>[t.key,t]));
+    const lt=await lerArquivo(f),rows=lt.rows.filter(r=>!EXCLUIDAS.has(r.key)),have=new Map(DB.tasks.map(t=>[t.key,t]));
     const novas=rows.filter(r=>!have.has(r.key)),atual=rows.filter(r=>have.has(r.key));
     const keys=new Set(rows.map(r=>r.key)),fora=DB.tasks.filter(t=>!t.manual&&!keys.has(t.key));
     PEND={rows,fora};
@@ -1004,14 +1017,14 @@ $('#impJson').onchange=async e=>{const f=e.target.files[0];if(!f)return;
 $('#expCsv').onclick=()=>{
   const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   const cab=['Item','Turno','Tipo','Líder','Área','Equipamento','Ordem','Descrição','Data início','Data fim','% executado','Status','Atualizado em','Por','Observações','Pendência/ação'];
-  const lin=filtered().map(t=>[t.item,TURNO_TXT[turnoDe(t)],t.tipo,t.lider,t.area,t.equip,t.ordem,t.name,fmtDate(t.ini),fmtDate(t.fim),t.pct,(t.manual?'Adicional - ':'')+stAtv(t).txt,t.upd?fmtDT(t.upd):'',t.updBy,t.obs,t.acao].map(q).join(';'));
+  const lin=filtered().map(t=>[t.item,TURNO_TXT[turnoDe(t)],t.tipo,t.lider,t.area,t.equip,t.ordem,t.name,t.semData?'Sem data':fmtDate(t.ini),t.semData?'':fmtDate(t.fim),t.pct,(t.manual?'Adicional - ':'')+stAtv(t).txt,t.upd?fmtDT(t.upd):'',t.updBy,t.obs,t.acao].map(q).join(';'));
   baixar(new Blob(['﻿'+[cab.join(';'),...lin].join('\r\n')],{type:'text/csv'}),'status-grande-parada-26-27.csv');
 };
 
 /* ===================== relatório PDF ===================== */
 function gerarRelatorio(modo,wPre){
   modo=modo||'fichas';
-  let tk=filtered().slice().sort((a,b)=>a.ini.localeCompare(b.ini)||String(a.lider).localeCompare(b.lider)||String(a.item).localeCompare(String(b.item),'pt-BR',{numeric:true}));
+  let tk=filtered().slice().sort((a,b)=>(!!a.semData-!!b.semData)||a.ini.localeCompare(b.ini)||String(a.lider).localeCompare(b.lider)||String(a.item).localeCompare(String(b.item),'pt-BR',{numeric:true}));
   if(!tk.length){if(wPre)wPre.close();alert('Nenhuma atividade com os filtros atuais.');return}
   const fichasDe=modo==='registro'?tk.filter(t=>fotosRel(t).length||(t.obs||'').trim()||(t.acao||'').trim()):(modo==='fichas'?tk:[]);
   if(modo==='registro'&&!fichasDe.length){if(wPre)wPre.close();alert('Nenhuma atividade com foto ou observação nos filtros atuais.');return}
@@ -1040,7 +1053,7 @@ function gerarRelatorio(modo,wPre){
   if(modo==='resumo'){
     for(let p=0;p<Math.ceil(tk.length/16);p++){const part=tk.slice(p*16,p*16+16);
       pages.push(`${head('Lista de atividades',`<span class="pg-n">${p+1}/${Math.ceil(tk.length/16)}</span>`)}<table class="lst"><thead><tr><th>#</th><th>Tipo</th><th>Líder</th><th style="width:33%">Atividade</th><th>Área / equip.</th><th>Datas</th><th class="n">%</th><th>Status</th><th style="width:17%">Obs. / pendência</th></tr></thead><tbody>${part.map(t=>{const s=stAtv(t);
-        return `<tr><td>${esc(t.item)}</td><td>${esc(t.tipo)}</td><td>${esc(t.lider)}</td><td>${esc(t.name)}${t.ordem?`<div class="mu">Ordem ${esc(t.ordem)}</div>`:''}</td><td>${esc(t.area)}<div class="mu">${esc(t.equip)}</div></td><td>${fmtDate(t.ini)}${t.fim!==t.ini?' → '+fmtDate(t.fim):''}</td><td class="n"><b>${t.pct}%</b><div class="pb sm"><i style="width:${t.pct}%;background:${s.cor}"></i></div></td><td style="color:${s.cor};font-weight:700">${s.txt}</td><td>${esc([t.obs,t.acao].filter(Boolean).join(' · '))}</td></tr>`}).join('')}</tbody></table>`)}
+        return `<tr><td>${esc(t.item)}</td><td>${esc(t.tipo)}</td><td>${esc(t.lider)}</td><td>${esc(t.name)}${t.ordem?`<div class="mu">Ordem ${esc(t.ordem)}</div>`:''}</td><td>${esc(t.area)}<div class="mu">${esc(t.equip)}</div></td><td>${t.semData?'Sem data':fmtDate(t.ini)+(t.fim!==t.ini?' → '+fmtDate(t.fim):'')}</td><td class="n"><b>${t.pct}%</b><div class="pb sm"><i style="width:${t.pct}%;background:${s.cor}"></i></div></td><td style="color:${s.cor};font-weight:700">${s.txt}</td><td>${esc([t.obs,t.acao].filter(Boolean).join(' · '))}</td></tr>`}).join('')}</tbody></table>`)}
   }
 
   /* ---------- fichas: uma página por atividade, fotos sem aperto ---------- */
@@ -1048,7 +1061,7 @@ function gerarRelatorio(modo,wPre){
   const grade=(fs,n0)=>{const n=fs.length,c=n<=1?1:n<=4?2:3;
     return `<div class="fg c${c} n${Math.min(n,9)}">${fs.map((f,i)=>`<figure><img src="${f}"><figcaption>Foto ${n0+i+1}</figcaption></figure>`).join('')}</div>`};
   for(const t of fichasDe){
-    const s=stAtv(t),fs=fotosRel(t),tn=TURNO_TXT[turnoDe(t)]||'',datas=fmtDay(t.ini)+(t.fim&&t.fim!==t.ini?' → '+fmtDay(t.fim):'');
+    const s=stAtv(t),fs=fotosRel(t),tn=TURNO_TXT[turnoDe(t)]||'',datas=t.semData?'Sem data':fmtDay(t.ini)+(t.fim&&t.fim!==t.ini?' → '+fmtDay(t.fim):'');
     const hist=(t.hist||[]).slice(-4).reverse();
     const campo=(l,v,cl)=>`<div class="fc ${cl||''}"><label>${l}</label><div>${v}</div></div>`;
     const infos=[t.ordem&&['Ordem',t.ordem],t.equip&&['Equipamento',t.equip],t.exec&&['Executante(s)',t.exec],t.rec&&['Recursos',t.rec],t.ptw&&['PTW',t.ptw],t.hh&&['HH',t.hh],t.forn&&t.forn!=='INTERNO'&&['Fornecedor',t.forn]].filter(Boolean);
