@@ -1154,6 +1154,24 @@ document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>setTab(b.d
 function renderAll(){if(TAB==='painel')renderPainel();if(TAB==='ativ')renderList()}
 setInterval(()=>{if(TAB==='painel')renderPainel()},300000); // vira o dia sozinho
 
+/* datas oficiais: as datas da planilha embutida (Grande_Parada oficial) corrigem o que veio de cargas antigas.
+   Só ficam "sem data" as atividades que estão sem data na planilha. Atividades editadas à mão ou adicionais não são tocadas. */
+let _seedMap=null;
+function seedMap(){
+  if(_seedMap)return _seedMap;
+  const byKey=new Map(),byBase=new Map();
+  try{for(const r of lerTabs(JSON.parse($('#seed').textContent)).rows){const n=newTask(r),v={ini:n.ini,fim:n.fim,semData:!!r.semData};
+    byKey.set(r.key,v);const b=r.key.split('#')[0];byBase.set(b,byBase.has(b)?null:v)}}catch(e){console.error(e)}
+  return _seedMap={byKey,byBase};
+}
+function syncDatasSeed(){
+  const {byKey,byBase}=seedMap(),ids=[];
+  for(const t of DB.tasks){if(t.manual||t.edited||!t.key)continue;
+    const v=byKey.get(t.key)||byBase.get(String(t.key).split('#')[0]);if(!v)continue;
+    if(t.ini!==v.ini||t.fim!==v.fim||!!t.semData!==v.semData){t.ini=v.ini;t.fim=v.fim;t.semData=v.semData;ids.push(t.id)}}
+  return ids;
+}
+
 /* ponte com o Firebase */
 window.__invGet=()=>DB;
 window.__invDirty=()=>{const a=[...dirty];dirty.clear();return a};
@@ -1169,7 +1187,7 @@ window.__invApply=(changes,full)=>{
     else if(i>=0)DB.tasks[i]=c.data;else DB.tasks.push(c.data);
   }
   tirarExcluidas();
-  const mud=limitarDatas();if(mud.length)save(mud);else persistLocal();
+  const mud=[...new Set([...syncDatasSeed(),...limitarDatas()])];if(mud.length)save(mud);else persistLocal();
   fillFilters();renderAll();
 };
 tirarExcluidas();
