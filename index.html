@@ -354,6 +354,8 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
     <div class="muted" id="foraMsg" style="margin-bottom:8px"></div>
     <div id="foraLista" class="tablewrap" style="max-height:260px;overflow:auto"></div>
     <div class="actionsrow"><button class="primary" id="foraBtn" style="background:var(--red)">🗑️ Excluir atividades que não estão na planilha</button></div>
+    <div class="muted" id="restMsg" style="margin-top:12px"></div>
+    <div class="actionsrow"><button class="secondary" id="restBtn" hidden>↩️ Restaurar atividades da planilha que foram excluídas</button></div>
   </div>
 
   <div class="panel">
@@ -538,6 +540,7 @@ try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r&&Array.isArray(r.
 if(!DB.tasks.length){
   try{DB.tasks=lerTabs(JSON.parse($('#seed').textContent)).rows.map(novaComPct)}catch(e){console.error(e)}
 }
+const TOMB=new Map(); // chave excluída -> id da marca no Firebase
 const EXCLUIDAS=new Set(Array.isArray(DB.exc)?DB.exc:[]); // chaves de atividades excluídas na tela (não voltam com a planilha)
 const dirty=new Set();
 function tirarExcluidas(){
@@ -595,7 +598,10 @@ function selTipos(){return F.tipo?F.tipo.split('|').filter(Boolean):[]}
 const AND_FORA='ANDAIME FORA DO ESCOPO';
 function tipoOk(t,v){if(v==='NR-13')return isITI(t);if(eqN(v,AND_FORA))return tipoCls(t.tipo)==='and'&&!!t.foraEscopo;
   if(tipoCls(v)==='and')return tipoCls(t.tipo)==='and'&&!t.foraEscopo;return eqN(t.tipo,v)}
-function passTipo(t){const st=selTipos();return (!st.length||st.some(v=>tipoOk(t,v)))&&passTurno(t)}
+// Total da Grande Parada = Mandatório + Performance (773). Andaime fica à parte: aparece no card dele,
+// ao filtrar o tipo Andaime ou ao escolher um líder que só tem andaime.
+function andAParte(){if(selTipos().length)return false;if(F.lider&&!DB.tasks.some(t=>eqN(t.lider,F.lider)&&tipoCls(t.tipo)!=='and'))return false;return true}
+function passTipo(t){const st=selTipos();if(!st.length&&tipoCls(t.tipo)==='and'&&andAParte())return false;return (!st.length||st.some(v=>tipoOk(t,v)))&&passTurno(t)}
 function eqN(a,b){return norm(a)===norm(b)}
 function inDay(t,k){return String(k).split(',').some(d=>d==='semdata'?!!t.semData:(!t.semData&&t.ini<=d&&(t.fim||t.ini)>=d))}
 function semSel(){return String(F.dia).split(',').includes('semdata')}
@@ -762,7 +768,7 @@ function chartInner(tasks){
 }
 function filtText(){
   const p=[];if(F.lider)p.push('Líder: '+F.lider);if(F.dia)p.push((selDias().length>1?'Acumulado: ':'Dia: ')+fmtDias());if(F.area)p.push('Área: '+F.area);if(F.tipo)p.push('Tipo: '+selTipos().join(' + '));if(F.turno)p.push(TURNO_TXT[F.turno]);
-  return p.length?p.join(' · '):'Todas as atividades da Grande Parada';
+  return p.length?p.join(' · '):'Todas as atividades da Grande Parada (Mandatório + Performance; andaimes à parte)';
 }
 
 /* ===================== painel ===================== */
@@ -1086,6 +1092,14 @@ function renderFora(){const f=foraDaPlanilha(),cl=f.filter(t=>(t.hist||[]).some(
   $('#foraMsg').textContent=f.length?`${f.length} atividade(s) no site não existem mais na planilha oficial (Performance, Mandatorio e Andaimes)${cl?` · ${cl} já têm lançamento de %`:''}. As atividades adicionais cadastradas à mão não entram aqui.`:'Tudo certo: todas as atividades do site estão na planilha oficial.';
   $('#foraBtn').disabled=!f.length;
   $('#foraLista').innerHTML=f.length?`<table><tr><th>Tipo</th><th>Líder</th><th>Atividade</th><th>%</th></tr>${f.map(t=>`<tr><td>${esc(t.tipo)}</td><td>${esc(t.lider)}</td><td>${esc(t.name)}</td><td>${+t.pct||0}%</td></tr>`).join('')}</table>`:'';}
+function excluidasDaPlanilha(){try{return lerTabs(JSON.parse($('#seed').textContent)).rows.filter(r=>EXCLUIDAS.has(r.key))}catch(e){return []}}
+function renderRest(){const x=excluidasDaPlanilha();$('#restBtn').hidden=!x.length;
+  $('#restMsg').textContent=x.length?`${x.length} atividade(s) da planilha oficial foram excluídas na tela e não aparecem no app: ${x.slice(0,6).map(r=>r.name).join(' · ')}${x.length>6?' …':''}`:''}
+$('#restBtn').onclick=()=>{const x=excluidasDaPlanilha();if(!x.length)return;
+  if(!confirm(`Trazer de volta ${x.length} atividade(s) da planilha que foram excluídas?`))return;
+  for(const r of x){EXCLUIDAS.delete(r.key);const tid=TOMB.get(r.key);if(tid&&window.__fbDelete)window.__fbDelete(tid);TOMB.delete(r.key)}
+  DB.exc=[...EXCLUIDAS];const ids=[...new Set([...syncAndaimes(),...syncTodas(),...syncDatasSeed()])];if(ids.length)save(ids);else persistLocal();
+  fillFilters();renderAll();alert(`${x.length} atividade(s) restaurada(s).`)};
 $('#foraBtn').onclick=()=>{const f=foraDaPlanilha();if(!f.length)return;
   const cl=f.filter(t=>(t.hist||[]).some(h=>h.by!=='Planilha')).length;
   if(!confirm(`Excluir ${f.length} atividade(s) que não estão na planilha oficial, para TODOS os usuários?${cl?`\n\nAtenção: ${cl} delas já têm lançamento de % e serão apagadas também.`:''}\n\nUm backup .json será baixado antes.`))return;
@@ -1242,7 +1256,7 @@ function setTab(t){TAB=t;
   renderAll();window.scrollTo({top:0});
 }
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-function renderAll(){if(TAB==='painel')renderPainel();if(TAB==='ativ')renderList();if(TAB==='acel')renderAcel();if(TAB==='cfg')renderFora()}
+function renderAll(){if(TAB==='painel')renderPainel();if(TAB==='ativ')renderList();if(TAB==='acel')renderAcel();if(TAB==='cfg'){renderFora();renderRest()}}
 setInterval(()=>{if(TAB==='painel')renderPainel()},300000); // vira o dia sozinho
 
 /* ===================== Acelera Mairinque =====================
@@ -1354,6 +1368,36 @@ function syncAndaimes(){
     for(const id of fora){dirty.delete(id);if(window.__fbDelete)window.__fbDelete(id)}}
   return ids.filter(id=>DB.tasks.some(t=>t.id===id));
 }
+// Mandatório e Performance: toda atividade da planilha oficial precisa existir no app.
+// Liga cada linha a uma atividade que já existe (chave, nome, ou item+equipamento); o que faltar entra (com o % da planilha).
+// Nada é apagado aqui e o % lançado no app não muda.
+function syncTodas(){
+  const ids=[];let rows=[];try{rows=lerTabs(JSON.parse($('#seed').textContent)).rows.filter(r=>tipoCls(r.tipo)!=='and')}catch(e){return ids}
+  let pool=DB.tasks.filter(t=>tipoCls(t.tipo)!=='and'&&!t.manual);
+  const byKey=new Map(pool.map(t=>[t.key,t])),usados=new Set(),par=new Map();
+  const pega=(r,f)=>{const t=pool.find(x=>!usados.has(x)&&f(x));if(t){usados.add(t);par.set(r,t)}};
+  for(const r of rows){const t=byKey.get(r.key);if(t&&!usados.has(t)){usados.add(t);par.set(r,t)}}
+  for(const r of rows)if(!par.has(r))pega(r,x=>tipoCls(x.tipo)===tipoCls(r.tipo)&&norm(x.name)===norm(r.name)&&norm(x.equip)===norm(r.equip));
+  for(const r of rows)if(!par.has(r))pega(r,x=>tipoCls(x.tipo)===tipoCls(r.tipo)&&norm(x.name)===norm(r.name));
+  for(const r of rows)if(!par.has(r)&&r.item)pega(r,x=>tipoCls(x.tipo)===tipoCls(r.tipo)&&String(x.item)===String(r.item)&&norm(x.equip)===norm(r.equip));
+  for(const r of rows){const t=par.get(r);
+    if(!t){if(EXCLUIDAS.has(r.key))continue;const n=novaComPct(r);DB.tasks.push(n);ids.push(n.id);continue}
+    if(t.key!==r.key){t.key=r.key;ids.push(t.id)}}
+  // sobras = atividades de cargas antigas que não batem com nenhuma linha da planilha (viravam duplicadas)
+  const lancou=t=>(t.hist||[]).some(h=>h.by!=='Planilha');
+  const tok=x=>new Set(norm(x).split(/[^a-z0-9]+/).filter(w=>w.length>2));
+  const sim=(a,b)=>{const A=tok(a.name),B=tok(b.name);if(!A.size||!B.size)return 0;let i=0;for(const w of A)if(B.has(w))i++;return i/(A.size+B.size-i)+(a.equip&&norm(a.equip)===norm(b.equip)?.25:0)};
+  const sobras=pool.filter(t=>!usados.has(t)),apagar=new Set(),pegos=new Set();
+  for(const t of sobras){
+    if(lancou(t)){ // leva o que foi lançado para a atividade certa da planilha (a mais parecida, do mesmo tipo, ainda sem lançamento)
+      let best=null,bs=0;for(const c of par.values()){if(c===t||pegos.has(c)||lancou(c)||tipoCls(c.tipo)!==tipoCls(t.tipo))continue;const v=sim(t,c);if(v>bs){bs=v;best=c}}
+      if(!best||bs<.5)continue;
+      for(const k of ['pct','hist','upd','updBy','obs','acao','fotos','foto','turno'])if(t[k]!==undefined)best[k]=t[k];
+      pegos.add(best);ids.push(best.id)}
+    apagar.add(t.id)}
+  if(apagar.size){DB.tasks=DB.tasks.filter(t=>!apagar.has(t.id));for(const id of apagar){dirty.delete(id);if(window.__fbDelete)window.__fbDelete(id)}}
+  return ids.filter(id=>!apagar.has(id));
+}
 function syncDatasSeed(){
   const {byKey,byBase}=seedMap(),ids=[];
   for(const t of DB.tasks){if(t.manual||t.edited||!t.key)continue;
@@ -1368,19 +1412,19 @@ window.__invDirty=()=>{const a=[...dirty];dirty.clear();return a};
 window.__invRequeue=ids=>ids.forEach(i=>dirty.add(i));
 window.__invApply=(changes,full)=>{
   if(full){const loc=new Map(DB.tasks.map(t=>[t.id,t]));
-    for(const c of changes)if(!c.removed&&c.data&&c.data.excluida&&c.data.key)EXCLUIDAS.add(c.data.key);
+    for(const c of changes)if(!c.removed&&c.data&&c.data.excluida&&c.data.key){EXCLUIDAS.add(c.data.key);TOMB.set(c.data.key,c.id)}
     changes=changes.filter(c=>!(c.data&&c.data.excluida));
     DB.tasks=changes.filter(c=>!c.removed).map(c=>dirty.has(c.id)&&loc.get(c.id)?loc.get(c.id):c.data);
     for(const id of dirty)if(!DB.tasks.some(t=>t.id===id)&&loc.get(id))DB.tasks.push(loc.get(id))}
   else for(const c of changes){
-    if(c.data&&c.data.excluida){if(!c.removed&&c.data.key)EXCLUIDAS.add(c.data.key);continue}
+    if(c.data&&c.data.excluida){if(!c.removed&&c.data.key){EXCLUIDAS.add(c.data.key);TOMB.set(c.data.key,c.id)}continue}
     const i=DB.tasks.findIndex(t=>t.id===c.id);
     if(c.removed){if(i>=0)DB.tasks.splice(i,1)}
     else if(dirty.has(c.id)){/* edição local pendente tem prioridade */}
     else if(i>=0)DB.tasks[i]=c.data;else DB.tasks.push(c.data);
   }
   DB.exc=[...EXCLUIDAS];tirarExcluidas();
-  const mud=[...new Set([...syncAndaimes(),...syncDatasSeed(),...limitarDatas()])];if(mud.length)save(mud);else persistLocal();
+  const mud=[...new Set([...syncAndaimes(),...syncTodas(),...syncDatasSeed(),...limitarDatas()])];if(mud.length)save(mud);else persistLocal();
   fillFilters();renderAll();
 };
 tirarExcluidas();
