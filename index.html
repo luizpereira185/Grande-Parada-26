@@ -1411,14 +1411,13 @@ function gerarReporte(){
   else if(TAB==='acel'||TAB==='eng'){const tk=TAB==='acel'?ACEL:ENG;nome=TAB==='acel'?'Acelera Mairinque':'Engenharia de Confiabilidade';
     const fd=F.dia;F.dia='';let r;try{r=repResumo(tk)}finally{F.dia=fd}
     const and=tk.filter(t=>t.pct>0&&t.pct<100&&stAtv(t).k!=='late');
-    corpo=`Segue o status ${TAB==='acel'?'do':'da'} ${nome} em ${quando}.\n\nRESUMO\n${r.txt}`+(r.late.length?`\n\nATRASADAS\n${lista(r.late,20)}`:'')+(and.length?`\n\nEM ANDAMENTO\n${lista(and,15)}`:'')}
+    corpo=`Segue o status ${TAB==='acel'?'do':'da'} ${nome} em ${quando}.\n\nRESUMO\n${r.txt}`+(and.length?`\n\nEM ANDAMENTO\n${lista(and,15)}`:'')}
   else{nome='Grande Parada 26/27';const tk=filtered(),r=repResumo(tk),ft=filtText();
     const todos=DB.tasks,tp=v=>{const y=todos.filter(t=>tipoOk(t,v));return y.length?`${repPct(realNow(y))} (${y.filter(t=>t.pct>=100).length}/${y.length})`:'—'};
     const areas=uniq(tk.map(t=>t.area)).map(a=>{const y=tk.filter(t=>t.area===a);return {a,r:realNow(y),m:metaHoje(y),l:y.filter(t=>stAtv(t).k==='late').length}}).sort((x,y)=>(y.m-y.r)-(x.m-x.r));
     corpo=`Segue o status da Grande Parada 26/27 em ${quando}.\n${ft}\n\nRESUMO\n${r.txt}\n\nPOR TIPO (parada inteira)\n• Mandatório: ${tp('MANDATÓRIO')} — NR-13: ${tp('NR-13')}\n• Performance: ${tp('PERFORMANCE')}\n• Andaime escopo base: ${tp('ANDAIME')} — fora do escopo: ${tp(AND_FORA)}`+
-      (areas.length?`\n\nPOR ÁREA (real × meta de hoje)\n`+areas.map(x=>`• ${x.a}: ${repPct(x.r)} × ${repPct(x.m)}${x.l?` · ${x.l} atrasada(s)`:''}`).join('\n'):'')+
-      (r.late.length?`\n\nATIVIDADES ATRASADAS\n${lista(r.late.sort((a,b)=>(a.fim||'').localeCompare(b.fim||'')),20)}`:'')}
-  const ass=`Reporte ${nome} – ${fmtDate(todayKey())}/${agora.getFullYear()} ${pad(agora.getHours())}h${pad(agora.getMinutes())}`;
+      (areas.length?`\n\nPOR ÁREA (real × meta de hoje)\n`+areas.map(x=>`• ${x.a}: ${repPct(x.r)} × ${repPct(x.m)}${x.l?` · ${x.l} atrasada(s)`:''}`).join('\n'):'')}
+  const ass=`Reporte ${nome} - ${fmtDate(todayKey())}/${agora.getFullYear()} ${pad(agora.getHours())}h${pad(agora.getMinutes())}`;
   return {ass,txt:`${saud},\n\n${corpo}${link}\n\nAtenciosamente,\nPlanejamento e Controle de Manutenção · Mairinque`,nome};
 }
 $('#btnReporte').onclick=async()=>{const r=gerarReporte();$('#repAss').value=r.ass;$('#repTxt').value=r.txt;
@@ -1473,7 +1472,8 @@ $('#repBaixar').onclick=()=>{if(!REP_IMGS.length){alert('Esta aba não tem image
   REP_IMGS.forEach((x,k)=>{const a=document.createElement('a');a.href=x.src;a.download=`reporte-${todayKey()}${REP_IMGS.length>1?'-'+(k+1):''}.${/image\/png/.test(x.src)?'png':'jpg'}`;document.body.appendChild(a);a.click();a.remove()})};
 $('#repOutlook').onclick=async()=>{const para=$('#repPara').value.trim();try{localStorage.setItem('gp_rep_para',para)}catch(_){}
   const ok=await repCopiar();
-  const url=`mailto:${encodeURIComponent(para).replace(/%40/g,'@').replace(/%3B/g,';')}?subject=${encodeURIComponent($('#repAss').value)}&body=${encodeURIComponent('')}`;
+  const dest=para.split(/[;,\s]+/).filter(x=>/@/.test(x)).join(';');
+  const url=`mailto:${dest}?subject=${encodeURIComponent($('#repAss').value.replace(/[–—]/g,'-'))}`;
   alert(ok==='html'?'O e-mail completo (texto + imagem da curva) foi copiado.\n\nNo Outlook, clique no corpo do e-mail e cole com Ctrl+V.':'O texto foi copiado. No Outlook, cole com Ctrl+V.\nPara a imagem, use "⬇ Baixar imagem" e anexe ou arraste para o e-mail.');
   location.href=url};
 
