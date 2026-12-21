@@ -315,7 +315,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
     <h3 id="chartTitle">Curva S — Planejado x Real</h3>
     <div class="muted" id="chartSub"></div>
     <svg id="chart" viewBox="0 0 700 280" role="img" aria-label="Curva S planejado x real"></svg>
-    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia (datas de início e fim)</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia/adiantado · amarelo na linha (até 2 p.p. abaixo) · vermelho abaixo (o % conta no dia programado da atividade)</span><span><i style="background:var(--dsm-orange);opacity:.3;height:8px"></i>Hoje</span></div>
+    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia (datas de início e fim)</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo abaixo do planejado (sem atraso) · vermelho = atividade passou da data fim (o % conta no dia programado da atividade)</span><span><i style="background:var(--dsm-orange);opacity:.3;height:8px"></i>Hoje</span></div>
   </div>
   <div class="grid2">
     <div class="panel">
@@ -361,7 +361,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
     <h3>Curva S — Acelera Mairinque</h3>
     <div class="muted" id="acSub"></div>
     <svg id="acChart" viewBox="0 0 700 280" role="img" aria-label="Curva S Acelera Mairinque"></svg>
-    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo na linha · vermelho abaixo</span></div>
+    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo abaixo do planejado · vermelho passou da data fim</span></div>
   </div>
   <div class="panel" id="acFormPanel">
     <h2 id="acFormT">Adicionar atividade</h2>
@@ -389,7 +389,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
     <h3>Curva S — Engenharia de Confiabilidade</h3>
     <div class="muted" id="enSub"></div>
     <svg id="enChart" viewBox="0 0 700 280" role="img" aria-label="Curva S Engenharia de Confiabilidade"></svg>
-    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo na linha · vermelho abaixo</span></div>
+    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo abaixo do planejado · vermelho passou da data fim</span></div>
   </div>
   <div class="panel" id="enFormPanel">
     <h2 id="enFormT">Adicionar atividade</h2>
@@ -794,10 +794,12 @@ $('#clearF').onclick=()=>{F.lider=F.dia=F.area=F.tipo=F.turno='';fillFilters();r
 // Janela planejada da atividade: do início do dia "Data início" até o fim do dia "Data fim".
 // Se o filtro de dia estiver ativo, a janela é recortada para aquele dia.
 // Com vários dias selecionados, a janela é recortada em cada dia escolhido e o planejado é acumulado neles.
+// planejado sempre pela duração inteira da atividade (início → fim).
+// O filtro de dias só escolhe quais atividades entram e o trecho da curva que aparece;
+// não "comprime" a atividade dentro dos dias escolhidos (senão uma atividade longa viraria 100% no fim do filtro).
 function segs(t){
-  const a=dayMs(t.ini),b=dayMs(t.fim||t.ini)+864e5,sd=selDias();
-  if(!sd.length)return [[a,b]];
-  return sd.map(k=>[Math.max(a,dayMs(k)),Math.min(b,dayMs(k)+864e5)]).filter(x=>x[1]>x[0]);
+  const a=dayMs(t.ini),b=dayMs(t.fim||t.ini)+864e5;
+  return [[a,b]];
 }
 function win(t){const s=segs(t);return s.length?[s[0][0],s[s.length-1][1]]:[dayMs(t.ini),dayMs(t.ini)+864e5]}
 function frac(t,T){let tot=0,done=0;for(const [a,b] of segs(t)){tot+=b-a;done+=clamp(T-a,0,b-a)}return tot?done/tot:0}
@@ -823,6 +825,7 @@ function realSeries(tasks){
 }
 function range(tasks){
   tasks=comData(tasks);
+  {const sd=selDias();if(sd.length)return [dayMs(sd[0]),dayMs(sd[sd.length-1])+864e5]} // com dias filtrados, a curva mostra só esse período
   if(!tasks.length){const d=dayMs(todayKey());return [d,d+864e5]}
   let a=Infinity,b=-Infinity;for(const t of tasks){const w=win(t);a=Math.min(a,w[0]);b=Math.max(b,w[1])}
   return [a,b];
@@ -852,11 +855,11 @@ function status(tasks){
   const [a]=range(tasks),real=realNow(tasks),ont=metaOntem(tasks),hoje=metaHoje(tasks);
   if(tasks.every(t=>(+t.pct||0)>=100))return {label:'Concluído',cor:'#5bb947',det:'Todas as atividades concluídas'};
   if(dayMs(todayKey())+864e5<=a)return {label:'Programado',cor:'#6b7280',det:'Ainda não começou'};
+  // atrasado = alguma atividade passou da data fim sem concluir (atividade longa em andamento não é atraso)
+  const late=tasks.filter(t=>stAtv(t).k==='late').length;
+  if(late)return {label:'Atrasado',cor:'#d64545',det:`${late} atividade(s) passaram da data fim sem concluir`};
   if(real>=hoje-0.05)return {label:'Meta do dia batida',cor:'#5bb947',det:'Tudo o que era até hoje foi feito'};
-  const gap=ont-real;
-  if(gap<=0.05)return {label:'No prazo',cor:'#5bb947',det:'Dias anteriores em dia · executando o de hoje'};
-  if(gap<=10)return {label:'Atenção',cor:'#e0a100',det:`${gap.toFixed(1)} p.p. abaixo do planejado até ontem`};
-  return {label:'Atrasado',cor:'#d64545',det:`${gap.toFixed(1)} p.p. abaixo do planejado até ontem`};
+  return {label:'No prazo',cor:'#5bb947',det:'Nenhuma atividade passou da data fim · em andamento'};
 }
 
 /* ===================== curva S ===================== */
@@ -893,8 +896,8 @@ function chartInner(tasks){
     if(t===bounds[0])v=0;
     else if(t>=todayEnd||t===b&&b<=todayEnd&&t===bounds[bounds.length-1]&&t>Date.now())v=realNow(tasks);
     else v=tasks.reduce((s2,x)=>s2+Math.min(+x.pct||0,frac(x,t)*100),0)/n;
-    const pv=plannedAt(tasks,t),df=v-pv;
-    rl.push({x:X(t),y:Y(v),v,c:t===bounds[0]?null:df>=-0.05?'#3fae4a':df>=-2?'#e0a100':'#d64545'});
+    const pv=plannedAt(tasks,t),df=v-pv,venc=tasks.some(x=>!x.semData&&(+x.pct||0)<100&&dayMs(x.fim||x.ini)+864e5<=Math.min(t,dayMs(hk)));
+    rl.push({x:X(t),y:Y(v),v,c:t===bounds[0]?null:venc?'#d64545':df>=-0.05?'#3fae4a':'#e0a100'});
   }
   const rp=rl.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
   // rótulo do planejado acima e do real abaixo quando o planejado está à frente (e vice-versa), para não sobrepor
@@ -936,7 +939,7 @@ function renderPainel(){
   const baseA=DB.tasks.filter(t=>(!F.lider||eqN(t.lider,F.lider))&&(!F.dia||inDay(t,F.dia))&&passTipo(t));
   $('#areas').innerHTML=uniq(baseA.map(t=>t.area)).map(a=>{const x=baseA.filter(t=>eqN(t.area,a)),r=realNow(x),m=metaSel(x),
       ok=x.filter(t=>t.pct>=100).length,lt=x.filter(t=>stAtv(t).k==='late').length,
-      cor=r>=m-0.05?'var(--dsm-green)':(metaOntem(x)-r>0.5?'var(--red)':'var(--dsm-orange)');
+      cor=lt?'var(--red)':r>=m-0.05?'var(--dsm-green)':'var(--dsm-orange)'; // vermelho só se alguma passou da data fim
     return `<div class="area ${eqN(F.area,a)?'sel':''}" data-area="${esc(a)}" style="border-left-color:${cor}" title="Clique para filtrar">
       <div class="t">${esc(a)}</div>
       <div class="v"><b style="color:${cor}">${r.toFixed(0)}%</b><span>meta ${rotMeta()} ${m.toFixed(0)}%<br>${ok}/${x.length} concl.${lt?` · <span style="color:var(--red);font-weight:700;font-size:10.5px">${lt} atras.</span>`:''}</span></div>
@@ -949,7 +952,7 @@ function renderPainel(){
   const base=DB.tasks.filter(t=>(!F.area||eqN(t.area,F.area))&&(!F.dia||inDay(t,F.dia))&&passTipo(t));
   const lids=uniq(base.map(t=>t.lider));
   $('#tLider').innerHTML=`<thead><tr><th>Líder</th><th>Ativ.</th><th>Concl.</th><th>Real</th><th>Meta hoje</th><th>Falta</th><th style="width:22%">Avanço</th></tr></thead><tbody>`+
-    lids.map(l=>{const x=base.filter(t=>eqN(t.lider,l)),r=realNow(x),p=metaSel(x),f=Math.max(0,p-r),atr=metaOntem(x)-r>0.5,lt=x.filter(t=>stAtv(t).k==='late').length;
+    lids.map(l=>{const x=base.filter(t=>eqN(t.lider,l)),r=realNow(x),p=metaSel(x),f=Math.max(0,p-r),lt=x.filter(t=>stAtv(t).k==='late').length,atr=lt>0;
       return `<tr class="click ${eqN(F.lider,l)?'sel':''}" data-lider="${esc(l)}"><td><b>${esc(l||'—')}</b>${lt?` <span class="pill" style="color:var(--red);border-color:var(--red)">${lt} atras.</span>`:''}</td><td>${x.length}</td><td>${x.filter(t=>t.pct>=100).length}</td><td><b>${r.toFixed(0)}%</b></td><td>${p.toFixed(0)}%</td><td style="color:${f<0.5?'var(--dsm-green)':(atr?'var(--red)':'var(--fg)')};font-weight:700">${f<0.5?'✓':f.toFixed(0)}</td><td><div class="mini"><i style="width:${r}%"></i><u style="left:${p}%"></u></div></td></tr>`}).join('')+'</tbody>';
   // por dia (respeita líder/área)
   const baseD=DB.tasks.filter(t=>(!F.lider||eqN(t.lider,F.lider))&&(!F.area||eqN(t.area,F.area))&&passTipo(t));
