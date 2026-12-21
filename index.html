@@ -315,7 +315,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
     <h3 id="chartTitle">Curva S — Planejado x Real</h3>
     <div class="muted" id="chartSub"></div>
     <svg id="chart" viewBox="0 0 700 280" role="img" aria-label="Curva S planejado x real"></svg>
-    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia (datas de início e fim)</span><span><i style="background:var(--actual)"></i>Real (o % conta no dia programado da atividade)</span><span><i style="background:var(--dsm-orange);opacity:.3;height:8px"></i>Hoje</span></div>
+    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia (datas de início e fim)</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia/adiantado · amarelo na linha (até 2 p.p. abaixo) · vermelho abaixo (o % conta no dia programado da atividade)</span><span><i style="background:var(--dsm-orange);opacity:.3;height:8px"></i>Hoje</span></div>
   </div>
   <div class="grid2">
     <div class="panel">
@@ -361,7 +361,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
     <h3>Curva S — Acelera Mairinque</h3>
     <div class="muted" id="acSub"></div>
     <svg id="acChart" viewBox="0 0 700 280" role="img" aria-label="Curva S Acelera Mairinque"></svg>
-    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia</span><span><i style="background:var(--actual)"></i>Real</span></div>
+    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo na linha · vermelho abaixo</span></div>
   </div>
   <div class="panel" id="acFormPanel">
     <h2 id="acFormT">Adicionar atividade</h2>
@@ -389,7 +389,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
     <h3>Curva S — Engenharia de Confiabilidade</h3>
     <div class="muted" id="enSub"></div>
     <svg id="enChart" viewBox="0 0 700 280" role="img" aria-label="Curva S Engenharia de Confiabilidade"></svg>
-    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia</span><span><i style="background:var(--actual)"></i>Real</span></div>
+    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo na linha · vermelho abaixo</span></div>
   </div>
   <div class="panel" id="enFormPanel">
     <h2 id="enFormT">Adicionar atividade</h2>
@@ -755,7 +755,7 @@ function setOpts(sel,html,val){if(sel.dataset.h!==html){sel.innerHTML=html;sel.d
 function fillFilters(){
   const lid=uniq(DB.tasks.map(t=>t.lider));
   const ar=uniq(DB.tasks.map(t=>t.area));
-  const dd=allDays(DB.tasks);
+  const dd=allDays(DB.tasks.filter(t=>tipoCls(t.tipo)!=='and')); // datas de andaime não entram no filtro de dias
   setOpts($('#fLider'),'<option value="">Todos os líderes</option>'+lid.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join(''),F.lider);
   setOpts($('#fArea'),'<option value="">Todas as áreas</option>'+ar.map(l=>`<option value="${esc(l)}">${esc(l)}</option>`).join(''),F.area);
   const tps=uniq(DB.tasks.map(t=>t.tipo));
@@ -842,6 +842,10 @@ function stBase(t,p,h){
 }
 function endOf(k){return dayMs(k)+864e5}
 function metaHoje(tasks){return plannedAt(tasks,endOf(todayKey()))}   // tudo programado até o fim de hoje
+// meta dos cards do painel: com dia(s) selecionado(s), vale até o fim do último dia escolhido
+function diaMeta(){const sd=selDias();return sd.length?sd[sd.length-1]:todayKey()}
+function metaSel(tasks){return plannedAt(tasks,endOf(diaMeta()))}
+function rotMeta(){const k=diaMeta();return k===todayKey()?'hoje':fmtDate(k)}
 function metaOntem(tasks){return plannedAt(tasks,dayMs(todayKey()))}  // tudo programado até o fim de ontem
 function status(tasks){
   if(!tasks.length)return {label:'Sem atividades',cor:'#6b7280',det:''};
@@ -889,14 +893,15 @@ function chartInner(tasks){
     if(t===bounds[0])v=0;
     else if(t>=todayEnd||t===b&&b<=todayEnd&&t===bounds[bounds.length-1]&&t>Date.now())v=realNow(tasks);
     else v=tasks.reduce((s2,x)=>s2+Math.min(+x.pct||0,frac(x,t)*100),0)/n;
-    rl.push({x:X(t),y:Y(v),v});
+    const pv=plannedAt(tasks,t),df=v-pv;
+    rl.push({x:X(t),y:Y(v),v,c:t===bounds[0]?null:df>=-0.05?'#3fae4a':df>=-2?'#e0a100':'#d64545'});
   }
   const rp=rl.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
   // rótulo do planejado acima e do real abaixo quando o planejado está à frente (e vice-versa), para não sobrepor
   const acima=(arr,o,i,plan)=>{const q=o[i];if(!q)return true;return plan?arr[i].v>=q.v:arr[i].v>q.v};
-  const dots=(arr,c,lab,plan)=>arr.map((p,i)=>i?`<circle cx="${p.x}" cy="${p.y}" r="${lab?2.6:2}" fill="${c}"/>`+(lab&&((i%stp===0&&arr.length-1-i>=stp/2)||i===arr.length-1)?`<text x="${p.x}" y="${acima(arr,plan?rl:pl,i,plan)?(p.y-8>=T+10?p.y-8:p.y+16):Math.min(H-B-5,p.y+16)}" font-size="10.5" font-weight="700" text-anchor="middle" fill="${c}">${p.v.toFixed(0)}%</text>`:''):'').join('');
+  const dots=(arr,c,lab,plan)=>arr.map((p,i)=>i?`<circle cx="${p.x}" cy="${p.y}" r="${lab?2.6:2}" fill="${p.c||c}"/>`+(lab&&((i%stp===0&&arr.length-1-i>=stp/2)||i===arr.length-1)?`<text x="${p.x}" y="${acima(arr,plan?rl:pl,i,plan)?(p.y-8>=T+10?p.y-8:p.y+16):Math.min(H-B-5,p.y+16)}" font-size="10.5" font-weight="700" text-anchor="middle" fill="${p.c||c}">${p.v.toFixed(0)}%</text>`:''):'').join('');
   return g+`<path d="${pp}" fill="none" stroke="var(--planned)" stroke-width="2.2" stroke-dasharray="6,4"/>`+dots(pl,'var(--planned)',true,true)+
-    (rl.length>1?`<path d="${rp}" fill="none" stroke="var(--actual)" stroke-width="2.8" stroke-linejoin="round"/>`+dots(rl,'var(--actual)',true,false):'');
+    (rl.length>1?rl.slice(1).map((p,i)=>`<line x1="${rl[i].x.toFixed(1)}" y1="${rl[i].y.toFixed(1)}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="${p.c||'var(--actual)'}" stroke-width="2.8" stroke-linecap="round"/>`).join('')+dots(rl,'var(--actual)',true,false):'');
 }
 function filtText(){
   const p=[];if(F.lider)p.push('Líder: '+F.lider);if(F.dia)p.push((selDias().length>1?'Acumulado: ':'Dia: ')+fmtDias());if(F.area)p.push('Área: '+F.area);if(F.tipo)p.push('Tipo: '+selTipos().join(' + '));if(F.turno)p.push(TURNO_TXT[F.turno]);
@@ -905,12 +910,12 @@ function filtText(){
 
 /* ===================== painel ===================== */
 function renderPainel(){
-  const tk=filtered(),real=realNow(tk),plan=metaHoje(tk),falta=Math.max(0,plan-real),st=status(tk);
+  const tk=filtered(),real=realNow(tk),plan=metaSel(tk),falta=Math.max(0,plan-real),st=status(tk),rm=rotMeta();
   const ok=tk.filter(t=>t.pct>=100).length,late=tk.filter(t=>stAtv(t).k==='late').length;
   $('#cards').innerHTML=`
     <div class="card"><b>${real.toFixed(1)}%</b><span>Avanço real</span></div>
-    <div class="card"><b>${plan.toFixed(1)}%</b><span>Meta até o fim de hoje</span></div>
-    <div class="card"><b style="color:${falta<0.05?'var(--dsm-green)':'var(--brand)'}">${falta<0.05?'✓ batida':falta.toFixed(1)+' p.p.'}</b><span>Falta para a meta de hoje</span></div>
+    <div class="card"><b>${plan.toFixed(1)}%</b><span>Meta até o fim de ${rm}</span></div>
+    <div class="card"><b style="color:${falta<0.05?'var(--dsm-green)':'var(--brand)'}">${falta<0.05?'✓ batida':falta.toFixed(1)+' p.p.'}</b><span>Falta para a meta de ${rm}</span></div>
     <div class="card"><b>${ok}/${tk.length}</b><span>Concluídas</span></div>
     <div class="card"><b style="color:${late?'var(--red)':'var(--brand)'}">${late}</b><span>Atrasadas (passou da data fim)</span></div>
     <div class="card" style="border-top-color:${st.cor}"><b style="font-size:16px;color:${st.cor}">${st.label}</b><span>${st.det||'Status'}</span></div>`;
@@ -923,18 +928,18 @@ function renderPainel(){
     return `<div class="nr13 ${selTipos().some(v=>eqN(v,val))?'sel':''}" data-tipo="${esc(val)}" title="${tit} · Clique para filtrar"><span class="tp tp-${cls}">${rot}</span><b>${r.toFixed(0)}%</b><span>${ok}/${y.length} concl.${lt?` · <span style="color:var(--red);font-weight:700">${lt} atras.</span>`:''}</span></div>`};
   const nrBox=()=>miniBox('NR-13','NR-13','iti','NR-13: somente atividades do fornecedor ITI');
   const andBox=()=>miniBox(AND_FORA,'FORA ESCOPO','and','Andaimes que não são escopo base');
-  $('#tipos').innerHTML=tCards.map(a=>{const iti=a==='NR-13',cls=iti?'iti':tipoCls(a),x=baseT.filter(t=>tipoOk(t,a)),r=realNow(x),m=metaHoje(x),ok=x.filter(t=>t.pct>=100).length,lt=x.filter(t=>stAtv(t).k==='late').length;
+  $('#tipos').innerHTML=tCards.map(a=>{const iti=a==='NR-13',cls=iti?'iti':tipoCls(a),x=baseT.filter(t=>tipoOk(t,a)),r=realNow(x),m=metaSel(x),ok=x.filter(t=>t.pct>=100).length,lt=x.filter(t=>stAtv(t).k==='late').length;
     return `<div class="area tipo-${cls} ${selTipos().some(v=>eqN(v,a))?'sel':''}" data-tipo="${esc(a)}" title="${iti?'NR-13: somente atividades do fornecedor ITI · ':''}Clique para filtrar"><div class="t"><span class="tp tp-${cls}">${esc(a)}</span>${cls==='and'?'<small class="escb">escopo base</small>':''}</div>
-      <div class="v"><b>${r.toFixed(0)}%</b><span>meta hoje ${m.toFixed(0)}%<br>${ok}/${x.length} concl.${lt?` · <span style="color:var(--red);font-weight:700;font-size:10.5px">${lt} atras.</span>`:''}</span></div>
+      <div class="v"><b>${r.toFixed(0)}%</b><span>meta ${rotMeta()} ${m.toFixed(0)}%<br>${ok}/${x.length} concl.${lt?` · <span style="color:var(--red);font-weight:700;font-size:10.5px">${lt} atras.</span>`:''}</span></div>
       <div class="mini"><i style="width:${r}%"></i><u style="left:${m}%"></u></div>${cls==='mand'?nrBox():cls==='and'?andBox():''}</div>`}).join('');
   // cartões por área (respeitam líder, dia e tipo)
   const baseA=DB.tasks.filter(t=>(!F.lider||eqN(t.lider,F.lider))&&(!F.dia||inDay(t,F.dia))&&passTipo(t));
-  $('#areas').innerHTML=uniq(baseA.map(t=>t.area)).map(a=>{const x=baseA.filter(t=>eqN(t.area,a)),r=realNow(x),m=metaHoje(x),
+  $('#areas').innerHTML=uniq(baseA.map(t=>t.area)).map(a=>{const x=baseA.filter(t=>eqN(t.area,a)),r=realNow(x),m=metaSel(x),
       ok=x.filter(t=>t.pct>=100).length,lt=x.filter(t=>stAtv(t).k==='late').length,
       cor=r>=m-0.05?'var(--dsm-green)':(metaOntem(x)-r>0.5?'var(--red)':'var(--dsm-orange)');
     return `<div class="area ${eqN(F.area,a)?'sel':''}" data-area="${esc(a)}" style="border-left-color:${cor}" title="Clique para filtrar">
       <div class="t">${esc(a)}</div>
-      <div class="v"><b style="color:${cor}">${r.toFixed(0)}%</b><span>meta hoje ${m.toFixed(0)}%<br>${ok}/${x.length} concl.${lt?` · <span style="color:var(--red);font-weight:700;font-size:10.5px">${lt} atras.</span>`:''}</span></div>
+      <div class="v"><b style="color:${cor}">${r.toFixed(0)}%</b><span>meta ${rotMeta()} ${m.toFixed(0)}%<br>${ok}/${x.length} concl.${lt?` · <span style="color:var(--red);font-weight:700;font-size:10.5px">${lt} atras.</span>`:''}</span></div>
       <div class="mini"><i style="width:${r}%;background:${cor}"></i><u style="left:${m}%"></u></div></div>`}).join('');
   $('#chartTitle').textContent='Curva S — Planejado x Real'+(F.lider?' · '+F.lider:'')+(F.dia?' · '+(selDias().length>1?'acumulado · '+fmtDias():fmtDias()):'');
   const nUpd=tk.filter(t=>t.upd).length,lu=Math.max(0,...tk.map(t=>t.upd||0));
@@ -944,7 +949,7 @@ function renderPainel(){
   const base=DB.tasks.filter(t=>(!F.area||eqN(t.area,F.area))&&(!F.dia||inDay(t,F.dia))&&passTipo(t));
   const lids=uniq(base.map(t=>t.lider));
   $('#tLider').innerHTML=`<thead><tr><th>Líder</th><th>Ativ.</th><th>Concl.</th><th>Real</th><th>Meta hoje</th><th>Falta</th><th style="width:22%">Avanço</th></tr></thead><tbody>`+
-    lids.map(l=>{const x=base.filter(t=>eqN(t.lider,l)),r=realNow(x),p=metaHoje(x),f=Math.max(0,p-r),atr=metaOntem(x)-r>0.5,lt=x.filter(t=>stAtv(t).k==='late').length;
+    lids.map(l=>{const x=base.filter(t=>eqN(t.lider,l)),r=realNow(x),p=metaSel(x),f=Math.max(0,p-r),atr=metaOntem(x)-r>0.5,lt=x.filter(t=>stAtv(t).k==='late').length;
       return `<tr class="click ${eqN(F.lider,l)?'sel':''}" data-lider="${esc(l)}"><td><b>${esc(l||'—')}</b>${lt?` <span class="pill" style="color:var(--red);border-color:var(--red)">${lt} atras.</span>`:''}</td><td>${x.length}</td><td>${x.filter(t=>t.pct>=100).length}</td><td><b>${r.toFixed(0)}%</b></td><td>${p.toFixed(0)}%</td><td style="color:${f<0.5?'var(--dsm-green)':(atr?'var(--red)':'var(--fg)')};font-weight:700">${f<0.5?'✓':f.toFixed(0)}</td><td><div class="mini"><i style="width:${r}%"></i><u style="left:${p}%"></u></div></td></tr>`}).join('')+'</tbody>';
   // por dia (respeita líder/área)
   const baseD=DB.tasks.filter(t=>(!F.lider||eqN(t.lider,F.lider))&&(!F.area||eqN(t.area,F.area))&&passTipo(t));
@@ -1262,7 +1267,7 @@ function gerarRelatorio(modo,wPre){
   if(!tk.length){if(wPre)wPre.close();alert('Nenhuma atividade com os filtros atuais.');return}
   const fichasDe=modo==='registro'?tk.filter(t=>fotosRel(t).length||(t.obs||'').trim()||(t.acao||'').trim()):(modo==='fichas'?tk:[]);
   if(modo==='registro'&&!fichasDe.length){if(wPre)wPre.close();alert('Nenhuma atividade com foto ou observação nos filtros atuais.');return}
-  const real=realNow(tk),plan=metaHoje(tk),st=status(tk),ok=tk.filter(t=>t.pct>=100).length,late=tk.filter(t=>stAtv(t).k==='late').length;
+  const real=realNow(tk),plan=metaSel(tk),st=status(tk),ok=tk.filter(t=>t.pct>=100).length,late=tk.filter(t=>stAtv(t).k==='late').length;
   const gerado=new Date().toLocaleString('pt-BR');
   const cow=(document.getElementById('cow')||{}).src||'';
   const word=(document.querySelector('.hRight .word')||{}).src||'';
@@ -1394,8 +1399,8 @@ setInterval(()=>{if(TAB==='painel')renderPainel()},300000); // vira o dia sozinh
 /* ===================== e-mail de reporte (da aba aberta) ===================== */
 function repPct(v){return (+v||0).toFixed(1).replace('.',',')+'%'}
 function repLinhaAtv(t){return `• ${t.name} — ${t.lider||'—'}${t.area?' · '+t.area:''} — fim ${t.semData?'sem data':fmtDate(t.fim||t.ini)} — ${+t.pct||0}%`}
-function repResumo(tk){const real=realNow(tk),meta=metaHoje(tk),st=status(tk),ok=tk.filter(t=>t.pct>=100).length,late=tk.filter(t=>stAtv(t).k==='late');
-  return {real,meta,st,ok,late,txt:[`• Avanço real: ${repPct(real)}`,`• Meta até o fim de hoje: ${repPct(meta)}${meta>real+0.05?` (faltam ${(meta-real).toFixed(1).replace('.',',')} p.p.)`:' (meta batida)'}`,
+function repResumo(tk){const real=realNow(tk),meta=metaSel(tk),st=status(tk),ok=tk.filter(t=>t.pct>=100).length,late=tk.filter(t=>stAtv(t).k==='late');
+  return {real,meta,st,ok,late,txt:[`• Avanço real: ${repPct(real)}`,`• Meta até o fim de ${rotMeta()}: ${repPct(meta)}${meta>real+0.05?` (faltam ${(meta-real).toFixed(1).replace('.',',')} p.p.)`:' (meta batida)'}`,
     `• Concluídas: ${ok} de ${tk.length}`,`• Atrasadas (passou da data fim): ${late.length}`,`• Status: ${st.label}${st.det?' — '+st.det.replace(/(\d)\.(\d)/g,'$1,$2'):''}`].join('\n')}}
 function gerarReporte(){
   const agora=new Date(),h=agora.getHours(),saud=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
@@ -1414,9 +1419,9 @@ function gerarReporte(){
     corpo=`Segue o status ${TAB==='acel'?'do':'da'} ${nome} em ${quando}.\n\nRESUMO\n${r.txt}`+(and.length?`\n\nEM ANDAMENTO\n${lista(and,15)}`:'')}
   else{nome='Grande Parada 26/27';const tk=filtered(),r=repResumo(tk),ft=filtText();
     const todos=DB.tasks,tp=v=>{const y=todos.filter(t=>tipoOk(t,v));return y.length?`${repPct(realNow(y))} (${y.filter(t=>t.pct>=100).length}/${y.length})`:'—'};
-    const areas=uniq(tk.map(t=>t.area)).map(a=>{const y=tk.filter(t=>t.area===a);return {a,r:realNow(y),m:metaHoje(y),l:y.filter(t=>stAtv(t).k==='late').length}}).sort((x,y)=>(y.m-y.r)-(x.m-x.r));
+    const areas=uniq(tk.map(t=>t.area)).map(a=>{const y=tk.filter(t=>t.area===a);return {a,r:realNow(y),m:metaSel(y),l:y.filter(t=>stAtv(t).k==='late').length}}).sort((x,y)=>(y.m-y.r)-(x.m-x.r));
     corpo=`Segue o status da Grande Parada 26/27 em ${quando}.\n${ft}\n\nRESUMO\n${r.txt}\n\nPOR TIPO (parada inteira)\n• Mandatório: ${tp('MANDATÓRIO')} — NR-13: ${tp('NR-13')}\n• Performance: ${tp('PERFORMANCE')}\n• Andaime escopo base: ${tp('ANDAIME')} — fora do escopo: ${tp(AND_FORA)}`+
-      (areas.length?`\n\nPOR ÁREA (real × meta de hoje)\n`+areas.map(x=>`• ${x.a}: ${repPct(x.r)} × ${repPct(x.m)}${x.l?` · ${x.l} atrasada(s)`:''}`).join('\n'):'')}
+      (areas.length?`\n\nPOR ÁREA (real × meta de ${rotMeta()})\n`+areas.map(x=>`• ${x.a}: ${repPct(x.r)} × ${repPct(x.m)}${x.l?` · ${x.l} atrasada(s)`:''}`).join('\n'):'')}
   const ass=`Reporte ${nome} - ${fmtDate(todayKey())}/${agora.getFullYear()} ${pad(agora.getHours())}h${pad(agora.getMinutes())}`;
   return {ass,txt:`${saud},\n\n${corpo}${link}\n\nAtenciosamente,\nPlanejamento e Controle de Manutenção · Mairinque`,nome};
 }
