@@ -867,6 +867,8 @@ function status(tasks){
 function chartInner(tasks){
   const W=700,H=280,L=44,R=40,T=16,B=52;
   const [a,b]=range(tasks),span=Math.max(1,b-a),hk=todayKey();
+    // com dias filtrados: o fim do último dia filtrado vale 100% (100% = meta do período)
+  const K=selDias().length?100/Math.max(0.0001,plannedAt(tasks,b)):1,P=t=>Math.min(100,plannedAt(tasks,t)*K);
   const X=t=>L+(clamp(t,a,b)-a)/span*(W-L-R),Y=v=>H-B-(clamp(v,0,100)/100)*(H-T-B);
   let g='';
   for(let i=0;i<=4;i++){const y=Y(i*25);g+=`<line x1="${L}" y1="${y}" x2="${W-R}" y2="${y}" stroke="var(--border)"/><text x="${L-6}" y="${y+4}" font-size="11" text-anchor="end" fill="var(--muted)">${i*25}%</text>`}
@@ -885,7 +887,7 @@ function chartInner(tasks){
         g+=`<line x1="${x}" y1="${H-B}" x2="${x}" y2="${H-B+5}" stroke="var(--muted)"/><text x="${x+(an==="end"?-2:an==="start"?2:0)}" y="${H-B+15}" font-size="9" text-anchor="${an}" fill="var(--muted)">${pad(hh)}:${pad(mm)}</text>`});
   }
   // planejado: acumulado no fim de cada dia (datas de início e fim)
-  const pl=bounds.map(t=>({x:X(t),y:Y(plannedAt(tasks,t)),v:plannedAt(tasks,t)}));
+  const pl=bounds.map(t=>({x:X(t),y:Y(P(t)),v:P(t)}));
   let pp=pl.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
   // real: o % lançado conta no dia programado da atividade (datas de início e fim),
   // não no dia em que o líder atualizou. Em cada dia já passado, a atividade entra com
@@ -895,9 +897,9 @@ function chartInner(tasks){
     if(t>b||(t>todayEnd))break;
     let v;
     if(t===bounds[0])v=0;
-    else if(t>=todayEnd||t===b&&b<=todayEnd&&t===bounds[bounds.length-1]&&t>Date.now())v=realNow(tasks);
-    else v=tasks.reduce((s2,x)=>s2+Math.min(+x.pct||0,frac(x,t)*100),0)/n;
-    const pv=plannedAt(tasks,t),df=v-pv,venc=tasks.some(x=>!x.semData&&(+x.pct||0)<100&&dayMs(x.fim||x.ini)+864e5<=Math.min(t,dayMs(hk)));
+    else if(t>=todayEnd||t===b&&b<=todayEnd&&t===bounds[bounds.length-1]&&t>Date.now())v=Math.min(100,realNow(tasks)*K);
+    else v=tasks.reduce((s2,x)=>s2+Math.min(+x.pct||0,frac(x,t)*100),0)/n*K;
+    const pv=P(t),df=v-pv,venc=tasks.some(x=>!x.semData&&(+x.pct||0)<100&&dayMs(x.fim||x.ini)+864e5<=Math.min(t,dayMs(hk)));
     rl.push({x:X(t),y:Y(v),v,c:t===bounds[0]?null:venc?'#d64545':Math.round(v)>=Math.round(pv)?'#3fae4a':'#e0a100'});
   }
   const rp=rl.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
