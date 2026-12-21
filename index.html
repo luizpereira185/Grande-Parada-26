@@ -766,7 +766,7 @@ function fillFilters(){
   $('#fTipoPop').innerHTML='<div class="acts"><button type="button" data-tacao="todos">Marcar todos</button><button type="button" data-tacao="limpar">Limpar</button></div>'+tOpts.map(l=>`<label class="opt"><input type="checkbox" value="${esc(l)}" ${st.some(v=>eqN(v,l))?'checked':''}>${esc(l)}</label>`).join('');
   $('#fTipoBtn').textContent=!st.length?'Todos os tipos':st.join(' + ');
   const sd=selDias().filter(k=>dd.includes(k)),nSem=DB.tasks.filter(t=>t.semData).length,sm=semSel()&&nSem>0;F.dia=[...sd,...(sm?['semdata']:[])].join(',');
-  $('#fDiaPop').innerHTML='<div class="acts"><button type="button" data-dacao="todos">Marcar todos</button><button type="button" data-dacao="limpar">Limpar</button></div>'+(nSem?`<label class="opt" style="color:var(--red);font-weight:700"><input type="checkbox" value="semdata" ${sm?'checked':''}>Sem data (${nSem})</label>`:'')+dd.map(k=>`<label class="opt"><input type="checkbox" value="${k}" ${sd.includes(k)?'checked':''}>${fmtDay(k)}${k===todayKey()?' (hoje)':''}</label>`).join('');
+  $('#fDiaPop').innerHTML='<div class="acts"><button type="button" data-dacao="todos">Marcar todos</button><button type="button" data-dacao="limpar">Limpar</button><button type="button" data-dacao="ontem">Até ontem 23h59</button></div>'+(nSem?`<label class="opt" style="color:var(--red);font-weight:700"><input type="checkbox" value="semdata" ${sm?'checked':''}>Sem data (${nSem})</label>`:'')+dd.map(k=>`<label class="opt"><input type="checkbox" value="${k}" ${sd.includes(k)?'checked':''}>${fmtDay(k)}${k===todayKey()?' (hoje)':''}</label>`).join('');
   $('#fDiaBtn').textContent=!sd.length?(sm?'Sem data':'Todos os dias'):(sd.length===1&&!sm?fmtDay(sd[0]):(sd.length<=3?`Acumulado: ${fmtDias()}`:fmtDias()));
   $('#lideresList').innerHTML=lid.map(l=>`<option value="${esc(l)}">`).join('');
   $('#areasList').innerHTML=ar.map(l=>`<option value="${esc(l)}">`).join('');
@@ -778,7 +778,7 @@ function setF(k,v){F[k]=v;if(k==='dia'||k==='tipo'){fillFilters();renderAll();re
 $('#fLider').onchange=e=>setF('lider',e.target.value);
 $('#fDiaBtn').onclick=e=>{e.stopPropagation();$('#fDiaPop').hidden=!$('#fDiaPop').hidden};
 $('#fDiaPop').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-dacao]');
-  if(b){setF('dia',b.dataset.dacao==='todos'?[...$('#fDiaPop').querySelectorAll('input')].map(i=>i.value).join(','):'')}});
+  if(b){const ins=[...$('#fDiaPop').querySelectorAll('input')].map(i=>i.value),a=b.dataset.dacao;setF('dia',a==='todos'?ins.join(','):a==='ontem'?ins.filter(k=>k!=='semdata'&&k<todayKey()).join(','):'')}});
 $('#fDiaPop').addEventListener('change',()=>setF('dia',[...$('#fDiaPop').querySelectorAll('input:checked')].map(i=>i.value).join(',')));
 document.addEventListener('click',e=>{if(!e.target.closest('#fDiaBox'))$('#fDiaPop').hidden=true});
 $('#fArea').onchange=e=>setF('area',e.target.value);
