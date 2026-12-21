@@ -249,7 +249,8 @@ body.modo-seg nav.tabs button.active{background:#2e8b3a;border-color:#2e8b3a;col
 .modoOps button small{display:block;font-weight:400;font-size:11px;color:var(--muted);margin-top:4px}
 .modoOps button:hover{border-color:var(--accent)}
 .modoTag{border:1px solid var(--border);background:var(--card);color:var(--fg);border-radius:20px;padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
-body.modo-ver .row .editBtn,body.modo-ver [data-sheedit],body.modo-ver [data-shedel],body.modo-ver [data-acedit],body.modo-ver [data-acdel],body.modo-ver #sheFormPanel,body.modo-ver #acFormPanel,body.modo-ver [data-enedit],body.modo-ver [data-endel],body.modo-ver #enFormPanel{display:none!important}
+body.she-ver [data-sheedit],body.she-ver [data-shedel],body.she-ver #sheFormPanel,body:not(.she-ver) #sheLogin,body.she-ver #sheSair,body.she-lider #sheSair,
+body.modo-ver .row .editBtn,body.modo-ver [data-acedit],body.modo-ver [data-acdel],body.modo-ver #acFormPanel,body.modo-ver [data-enedit],body.modo-ver [data-endel],body.modo-ver #enFormPanel{display:none!important}
 body.modo-trem header{border-top-color:#f5a01a}
 body.modo-trem .moo{background:#ffe3a3;color:#5a3d00}
 body.modo-trem .rip{background:#f5a01a}
@@ -411,7 +412,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
 
 <!-- ================= OCORRÊNCIAS SHE ================= -->
 <section id="tabShe" hidden>
-  <div class="acHead"><h2>🦺 Ocorrências de SHE e ações aplicadas</h2><span class="muted" id="sheStatus"></span></div>
+  <div class="acHead"><h2>🦺 Ocorrências de SHE e ações aplicadas</h2><span class="muted" id="sheStatus"></span><span style="margin-left:auto"></span><button class="modoTag" type="button" id="sheLogin">🔒 Registrar / editar (senha SHE)</button><button class="modoTag" type="button" id="sheSair">✏️ Edição SHE · sair</button></div>
   <div class="cards" id="sheCards"></div>
   <div class="panel" id="sheFormPanel">
     <h2 id="sheFormT">Registrar ocorrência</h2>
@@ -1085,16 +1086,26 @@ $('#busca').oninput=()=>renderList(true);
 
 /* ===================== alterar atividade (com senha) ===================== */
 const SENHA='paradaanualMQ';
+// senha própria da aba Ocorrências SHE (troque aqui)
+const SENHA_SHE='SHEmairinque';
+// SHE liberada: com a senha da SHE OU se já entrou com a senha da liderança
+function sheOk(){if(senhaOk())return true;try{return sessionStorage.getItem('gp_she_ok')==='1'}catch(_){return false}}
+function pedirSenhaShe(){window.__pwdAlvo='she';window.__aposSenha=function(){};$('#pwdIn').value='';$('#pwdMsg').textContent='Aba Ocorrências SHE: digite a senha da SHE (ou a da liderança) para registrar ou editar.';abrir('pwdBg');setTimeout(()=>$('#pwdIn').focus(),50)}
 let edId=null;
 function senhaOk(){try{return sessionStorage.getItem('gp2627_ok')==='1'}catch(_){return false}}
 function abrir(id){$('#'+id).hidden=false}
 function fechar(id){$('#'+id).hidden=true}
 function pedirEdicao(id){
-  edId=id;
+  edId=id;window.__pwdAlvo=null;
   if(senhaOk()){abrirEditor();return}
   $('#pwdIn').value='';$('#pwdMsg').textContent='';abrir('pwdBg');setTimeout(()=>$('#pwdIn').focus(),50);
 }
 function conferirSenha(){
+  if(window.__pwdAlvo==='she'){
+    const v=$('#pwdIn').value.trim();
+    if(v===SENHA_SHE||v===SENHA){try{sessionStorage.setItem(v===SENHA?'gp2627_ok':'gp_she_ok','1')}catch(_){}window.__pwdAlvo=null;window.__aposSenha=null;fechar('pwdBg');aplicarModo()}
+    else{$('#pwdMsg').innerHTML='<span style="color:var(--red)">Senha da SHE incorreta.</span>';$('#pwdIn').select()}
+    return}
   if($('#pwdIn').value.trim()===SENHA){try{sessionStorage.setItem('gp2627_ok','1')}catch(_){}fechar('pwdBg');aplicarModo();if(window.__aposSenha){window.__aposSenha();window.__aposSenha=null}else abrirEditor()}
   else{$('#pwdMsg').innerHTML='<span style="color:var(--red)">Senha incorreta.</span>';$('#pwdIn').select()}
 }
@@ -1488,7 +1499,7 @@ $('#repOutlook').onclick=async()=>{const para=$('#repPara').value.trim();try{loc
 /* ===================== visualização x edição =====================
    Ao abrir o app: tela perguntando o modo. Edição pede a senha (SENHA). Vale até fechar a aba do navegador. */
 function modoEdicao(){return senhaOk()}
-function aplicarModo(){const ed=modoEdicao();document.body.classList.toggle('modo-ver',!ed);
+function aplicarModo(){const ed=modoEdicao();document.body.classList.toggle('modo-ver',!ed);document.body.classList.toggle('she-ver',!sheOk());document.body.classList.toggle('she-lider',senhaOk());document.body.classList.toggle('she-lider',senhaOk());
   const tg=$('#modoTag');if(tg)tg.textContent=ed?'✏️ Edição':'👁️ Visualização';if(typeof renderAll==='function')try{renderAll()}catch(e){}}
 function telaModo(){$('#modoSenha').hidden=true;$('#modoMsg').textContent='';$('#modoBg').hidden=false}
 $('#modoVer').onclick=()=>{try{sessionStorage.removeItem('gp2627_ok');sessionStorage.setItem('gp_modo','ver')}catch(_){}$('#modoBg').hidden=true;aplicarModo()};
@@ -1496,20 +1507,25 @@ $('#modoEd').onclick=()=>{$('#modoSenha').hidden=false;$('#modoPwd').value='';$(
 $('#modoVoltar').onclick=()=>{$('#modoSenha').hidden=true};
 function modoEntrar(){if($('#modoPwd').value.trim()===SENHA){try{sessionStorage.setItem('gp2627_ok','1');sessionStorage.setItem('gp_modo','edit')}catch(_){}$('#modoBg').hidden=true;aplicarModo()}
   else{$('#modoMsg').innerHTML='<span style="color:var(--red)">Senha incorreta.</span>';$('#modoPwd').select()}}
-$('#modoOk').onclick=modoEntrar;$('#modoPwd').addEventListener('keydown',e=>{if(e.key==='Enter')modoEntrar()});
+$('#modoOk').onclick=modoEntrar;
+$('#sheLogin').onclick=pedirSenhaShe;
+$('#sheSair').onclick=()=>{try{sessionStorage.removeItem('gp_she_ok')}catch(_){}aplicarModo()};$('#modoPwd').addEventListener('keydown',e=>{if(e.key==='Enter')modoEntrar()});
 $('#modoTag').onclick=()=>{if(modoEdicao()){if(confirm('Sair do modo edição e voltar para visualização?')){try{sessionStorage.removeItem('gp2627_ok');sessionStorage.setItem('gp_modo','ver')}catch(_){}aplicarModo()}}else telaModo()};
 // no modo visualização, tudo que altera dados fica travado (pede a senha)
 (function(){
   const TRAVA=['.row input','.row select','.row button','.row label','.row .lnk','#tabAcel input','#tabAcel button','#tabEng input','#tabEng button',
     '#tabShe input','#tabShe select','#tabShe textarea','#tabShe button','#tabCfg input','#tabCfg button','#tabCfg select'].join(',');
-  const LIVRE='#sheBusca,#sheFSt,#sheFTipo,[data-shezoom]';
-  function travar(e){if(modoEdicao())return;const el=e.target.closest&&e.target.closest(TRAVA);if(!el||el.closest(LIVRE))return;
+  const LIVRE='#sheBusca,#sheFSt,#sheFTipo,[data-shezoom],#sheLogin,#sheSair';
+  function travar(e){const el=e.target.closest&&e.target.closest(TRAVA);if(!el||el.closest(LIVRE))return;
+    if(el.closest('#tabShe')){ // SHE tem senha própria
+      if(sheOk())return;e.preventDefault();e.stopImmediatePropagation();if(e.type==='click')pedirSenhaShe();return}
+    if(modoEdicao())return;
     e.preventDefault();e.stopImmediatePropagation();if(e.type!=='click')return;
-    window.__aposSenha=function(){};$('#pwdIn').value='';$('#pwdMsg').textContent='Você está no modo visualização. Para atualizar, digite a senha da liderança.';
+    window.__pwdAlvo=null;window.__aposSenha=function(){};$('#pwdIn').value='';$('#pwdMsg').textContent='Você está no modo visualização. Para atualizar, digite a senha da liderança.';
     abrir('pwdBg');setTimeout(()=>$('#pwdIn').focus(),50)}
   ['pointerdown','mousedown','touchstart','click','keydown','change','input'].forEach(t=>document.addEventListener(t,travar,{capture:true,passive:false}));
 })();
-document.body.classList.toggle('modo-ver',!modoEdicao());$('#modoTag').textContent=modoEdicao()?'✏️ Edição':'👁️ Visualização';
+document.body.classList.toggle('modo-ver',!modoEdicao());document.body.classList.toggle('she-ver',!sheOk());document.body.classList.toggle('she-lider',senhaOk());$('#modoTag').textContent=modoEdicao()?'✏️ Edição':'👁️ Visualização';
 {let m='';try{m=sessionStorage.getItem('gp_modo')||''}catch(_){}if(!m&&!modoEdicao())telaModo()}
 
 /* ===================== Acelera Mairinque =====================
