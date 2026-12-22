@@ -316,7 +316,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
     <h3 id="chartTitle">Curva S — Planejado x Real</h3>
     <div class="muted" id="chartSub"></div>
     <svg id="chart" viewBox="0 0 700 280" role="img" aria-label="Curva S planejado x real"></svg>
-    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia (datas de início e fim)</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo abaixo do planejado (sem atraso) · vermelho = atividade passou da data fim (o % conta no dia programado; se lançado acima do previsto, a curva sobe)</span><span><i style="background:var(--dsm-orange);opacity:.3;height:8px"></i>Hoje</span></div>
+    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia (datas de início e fim)</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo abaixo do planejado (sem atraso) · vermelho = atividade passou da data fim (vale o % atual de cada atividade, no dia programado; hoje mostra o total)</span><span><i style="background:var(--dsm-orange);opacity:.3;height:8px"></i>Hoje</span></div>
   </div>
   <div class="grid2">
     <div class="panel">
@@ -851,9 +851,9 @@ function diaMeta(){const sd=selDias();return sd.length?sd[sd.length-1]:todayKey(
 function metaSel(tasks){return plannedAt(tasks,endOf(diaMeta()))}
 // Com dias filtrados, os cards mostram o REALIZADO DO PREVISTO no período (igual à curva):
 // cada atividade conta o % lançado com teto no que era previsto até o fim do último dia; previsto = 100%.
-function realAte(tasks,T){tasks=comData(tasks);if(!tasks.length)return 0;const agora=Date.now();return tasks.reduce((s2,x)=>s2+(T>=agora?(+x.pct||0):Math.max(Math.min(+x.pct||0,frac(x,T)*100),pctEm(x,T))),0)/tasks.length}
+function realAte(tasks,T){tasks=comData(tasks);if(!tasks.length)return 0;return tasks.reduce((s2,x)=>s2+Math.min(+x.pct||0,frac(x,T)*100),0)/tasks.length}
 function visao(tasks){const r=realNow(tasks),m=metaSel(tasks);if(!selDias().length)return {r,m,norm:false,total:r,metaAbs:m};
-  const ra=realAte(tasks,endOf(diaMeta()));return {r:m>0.0001?ra/m*100:100,m:100,norm:true,total:r,metaAbs:m}}
+  const ra=realAte(tasks,endOf(diaMeta()));return {r:m>0.0001?Math.min(100,ra/m*100):100,m:100,norm:true,total:r,metaAbs:m}}
 function rotMeta(){const k=diaMeta();return k===todayKey()?'hoje':fmtDate(k)}
 function metaOntem(tasks){return plannedAt(tasks,dayMs(todayKey()))}  // tudo programado até o fim de ontem
 function status(tasks){
@@ -880,7 +880,7 @@ function chartInner(tasks){
   const [a,b]=range(tasks),span=Math.max(1,b-a),hk=todayKey();
   // com dias filtrados: o fim do último dia filtrado vale 100% (100% = meta do período)
   const K=selDias().length?100/Math.max(0.0001,plannedAt(tasks,b)):1,P=t=>Math.min(100,plannedAt(tasks,t)*K);
-  const TOPV=Math.max(100,Math.ceil(realNow(tasks)*K/100-1e-9)*100); // com adiantamento acima da meta do período, o eixo cresce
+  const TOPV=100;
   const X=t=>L+(clamp(t,a,b)-a)/span*(W-L-R),Y=v=>H-B-(clamp(v,0,TOPV)/TOPV)*(H-T-B);
   let g='';
   if(TOPV>100)g+=`<line x1="${L}" y1="${Y(100)}" x2="${W-R}" y2="${Y(100)}" stroke="var(--muted)" stroke-dasharray="6,4" opacity=".7"/><text x="${W-R}" y="${Y(100)-4}" font-size="10" text-anchor="end" fill="var(--muted)">100% = meta do período</text>`;
@@ -907,13 +907,13 @@ function chartInner(tasks){
   // o % atual limitado ao que estava previsto para ela até aquele dia; hoje mostra o total.
   const n=tasks.length||1,todayEnd=endOf(hk),rl=[];
   // com filtro de dias, cada atividade conta no máximo o previsto dela até o fim do período (100% = meta do período, igual aos cards)
-  const capX=()=>100;
+  const capX=x=>K!==1?frac(x,b)*100:100;
   for(const t of bounds){
     if(t>b||(t>todayEnd))break;
     let v;
     if(t===bounds[0])v=0;
     else if(t>=todayEnd||t===b&&b<=todayEnd&&t===bounds[bounds.length-1]&&t>Date.now())v=tasks.reduce((s2,x)=>s2+Math.min(+x.pct||0,capX(x)),0)/n*K;
-    else v=tasks.reduce((s2,x)=>s2+Math.min(capX(x),Math.max(Math.min(+x.pct||0,frac(x,t)*100),pctEm(x,t))),0)/n*K; // o maior entre: % atual no dia programado (lançamento atrasado não prejudica) e o % já lançado naquele dia (adiantamento aparece)
+    else v=tasks.reduce((s2,x)=>s2+Math.min(capX(x),+x.pct||0,frac(x,t)*100),0)/n*K; // % atual da atividade, até o previsto daquele dia (lançamento atrasado entra no dia certo)
     const pv=P(t),df=v-pv,venc=tasks.some(x=>!x.semData&&(+x.pct||0)<100&&dayMs(x.fim||x.ini)+864e5<=Math.min(t,dayMs(hk)));
     rl.push({x:X(t),y:Y(v),v,c:t===bounds[0]?null:venc?'#d64545':Math.round(v)>=Math.round(pv)?'#3fae4a':'#e0a100'});
   }
