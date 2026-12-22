@@ -316,7 +316,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
     <h3 id="chartTitle">Curva S — Planejado x Real</h3>
     <div class="muted" id="chartSub"></div>
     <svg id="chart" viewBox="0 0 700 280" role="img" aria-label="Curva S planejado x real"></svg>
-    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia (datas de início e fim)</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo abaixo do planejado (sem atraso) · vermelho = atividade passou da data fim (o % conta no dia programado da atividade)</span><span><i style="background:var(--dsm-orange);opacity:.3;height:8px"></i>Hoje</span></div>
+    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia (datas de início e fim)</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo abaixo do planejado (sem atraso) · vermelho = atividade passou da data fim (o % entra no dia em que foi lançado)</span><span><i style="background:var(--dsm-orange);opacity:.3;height:8px"></i>Hoje</span></div>
   </div>
   <div class="grid2">
     <div class="panel">
@@ -869,6 +869,12 @@ function status(tasks){
 }
 
 /* ===================== curva S ===================== */
+// % que a atividade tinha no momento T, pelo histórico de lançamentos (a curva sobe quando o líder atualiza).
+// Sem histórico: usa o % atual a partir da última atualização (ou do início da atividade).
+function pctEm(x,T){const h=(x.hist||[]).filter(e=>e&&e.t<=T);
+  if(h.length)return clamp(+h[h.length-1].p||0,0,100);
+  if((x.hist||[]).length)return 0;
+  const t0=x.upd||dayMs(x.ini||todayKey());return T>=t0?clamp(+x.pct||0,0,100):0}
 function chartInner(tasks){
   const W=700,H=280,L=44,R=40,T=26,B=52;
   const [a,b]=range(tasks),span=Math.max(1,b-a),hk=todayKey();
@@ -902,8 +908,8 @@ function chartInner(tasks){
     if(t>b||(t>todayEnd))break;
     let v;
     if(t===bounds[0])v=0;
-    else if(t>=todayEnd||t===b&&b<=todayEnd&&t===bounds[bounds.length-1]&&t>Date.now())v=Math.min(100,realNow(tasks)*K);
-    else v=tasks.reduce((s2,x)=>s2+Math.min(+x.pct||0,frac(x,t)*100),0)/n*K;
+    else if(t>=todayEnd||t===b&&b<=todayEnd&&t===bounds[bounds.length-1]&&t>Date.now())v=realNow(tasks)*K;
+    else v=tasks.reduce((s2,x)=>s2+pctEm(x,t),0)/n*K;
     const pv=P(t),df=v-pv,venc=tasks.some(x=>!x.semData&&(+x.pct||0)<100&&dayMs(x.fim||x.ini)+864e5<=Math.min(t,dayMs(hk)));
     rl.push({x:X(t),y:Y(v),v,c:t===bounds[0]?null:venc?'#d64545':Math.round(v)>=Math.round(pv)?'#3fae4a':'#e0a100'});
   }
