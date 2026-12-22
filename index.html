@@ -666,7 +666,9 @@ function withKeys(rows){
     return {...r,key,id:hashId(key)};
   });
 }
-function newTask(r){r={...r,ini:r.ini>FIM_INV?FIM_INV:r.ini,fim:((r.fim||r.ini)>FIM_INV?FIM_INV:(r.fim||r.ini))};return {id:r.id,key:r.key,item:r.item??'',forn:r.forn||'',pedido:r.pedido||'',tipo:r.tipo||'',lider:unifLider(r.lider),turno:r.turno||'',ptw:r.ptw||'',ordem:r.ordem||'',plano:r.plano||'',area:clean(r.area),equip:r.equip||'',name:r.name,det:r.det||'',hh:+r.hh||0,qnt:r.qnt||'',exec:r.exec||'',rec:r.rec||'',ini:r.ini,fim:r.fim||r.ini,pct:0,hist:[],upd:null,updBy:'',obs:'',acao:'',foto:null,manual:!!r.manual,semData:!!r.semData,foraEscopo:!!r.foraEscopo}}
+// Atividades do fornecedor ITI (NR-13): período fixo da parada
+const ITI_INI='2026-12-21',ITI_FIM='2027-01-09';
+function newTask(r){if(/(^|[^a-z])iti([^a-z]|$)/.test(norm(r.forn)))r={...r,ini:ITI_INI,fim:ITI_FIM,semData:false};r={...r,ini:r.ini>FIM_INV?FIM_INV:r.ini,fim:((r.fim||r.ini)>FIM_INV?FIM_INV:(r.fim||r.ini))};return {id:r.id,key:r.key,item:r.item??'',forn:r.forn||'',pedido:r.pedido||'',tipo:r.tipo||'',lider:unifLider(r.lider),turno:r.turno||'',ptw:r.ptw||'',ordem:r.ordem||'',plano:r.plano||'',area:clean(r.area),equip:r.equip||'',name:r.name,det:r.det||'',hh:+r.hh||0,qnt:r.qnt||'',exec:r.exec||'',rec:r.rec||'',ini:r.ini,fim:r.fim||r.ini,pct:0,hist:[],upd:null,updBy:'',obs:'',acao:'',foto:null,manual:!!r.manual,semData:!!r.semData,itiFix:/(^|[^a-z])iti([^a-z]|$)/.test(norm(r.forn))?1:undefined,foraEscopo:!!r.foraEscopo}}
 
 let DB={tasks:[]};
 try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r&&Array.isArray(r.tasks))DB=r}catch(e){}
@@ -924,7 +926,7 @@ function renderPainel(){
   const tk=filtered(),vz=visao(tk),real=vz.r,plan=vz.m,falta=Math.round(real)>=Math.round(plan)?0:Math.max(0,plan-real),st=status(tk),rm=rotMeta();
   const ok=tk.filter(t=>t.pct>=100).length,late=tk.filter(t=>stAtv(t).k==='late').length;
   $('#cards').innerHTML=`
-    <div class="card"><b>${real.toFixed(1)}%</b><span>${vz.norm?`Realizado do previsto até ${rm} · avanço total ${vz.total.toFixed(1)}%`:'Avanço real'}</span></div>
+    <div class="card"><b>${real.toFixed(1)}%</b><span>${vz.norm?`Realizado do previsto até ${rm}`:'Avanço real'}</span></div>
     <div class="card"><b>${plan.toFixed(1)}%</b><span>${vz.norm?`Previsto até o fim de ${rm} (${vz.metaAbs.toFixed(1)}% do total)`:`Meta até o fim de ${rm}`}</span></div>
     <div class="card"><b style="color:${falta<0.05?'var(--dsm-green)':'var(--brand)'}">${falta<0.05?'✓ batida':falta.toFixed(1)+' p.p.'}</b><span>Falta para a meta de ${rm}</span></div>
     <div class="card"><b>${ok}/${tk.length}</b><span>Concluídas</span></div>
@@ -1421,7 +1423,7 @@ setInterval(()=>{if(TAB==='painel')renderPainel()},300000); // vira o dia sozinh
 function repPct(v){return (+v||0).toFixed(1).replace('.',',')+'%'}
 function repLinhaAtv(t){return `• ${t.name} — ${t.lider||'—'}${t.area?' · '+t.area:''} — fim ${t.semData?'sem data':fmtDate(t.fim||t.ini)} — ${+t.pct||0}%`}
 function repResumo(tk){const vz=visao(tk),real=vz.r,meta=vz.m,st=status(tk),ok=tk.filter(t=>t.pct>=100).length,late=tk.filter(t=>stAtv(t).k==='late');
-  return {real,meta,st,ok,late,txt:[vz.norm?`• Realizado do previsto até ${rotMeta()}: ${repPct(real)} (avanço total ${repPct(vz.total)})`:`• Avanço real: ${repPct(real)}`,`• Meta até o fim de ${rotMeta()}: ${repPct(meta)}${meta>real+0.05?` (faltam ${(meta-real).toFixed(1).replace('.',',')} p.p.)`:' (meta batida)'}`,
+  return {real,meta,st,ok,late,txt:[vz.norm?`• Realizado do previsto até ${rotMeta()}: ${repPct(real)}`:`• Avanço real: ${repPct(real)}`,`• Meta até o fim de ${rotMeta()}: ${repPct(meta)}${meta>real+0.05?` (faltam ${(meta-real).toFixed(1).replace('.',',')} p.p.)`:' (meta batida)'}`,
     `• Concluídas: ${ok} de ${tk.length}`,`• Atrasadas (passou da data fim): ${late.length}`,`• Status: ${st.label}${st.det?' — '+st.det.replace(/(\d)\.(\d)/g,'$1,$2'):''}`].join('\n')}}
 function gerarReporte(){
   const agora=new Date(),h=agora.getHours(),saud=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
@@ -1812,6 +1814,9 @@ function syncTodas(){
   if(apagar.size){DB.tasks=DB.tasks.filter(t=>!apagar.has(t.id));for(const id of apagar){dirty.delete(id);if(window.__fbDelete)window.__fbDelete(id)}}
   return ids.filter(id=>!apagar.has(id));
 }
+// aplica uma vez o período da ITI também nas atividades ITI já editadas à mão (depois disso, edição manual vale)
+function syncITI(){const ids=[];for(const t of DB.tasks){if(!isITI(t)||t.itiFix)continue;
+  if(t.ini!==ITI_INI||t.fim!==ITI_FIM||t.semData){t.ini=ITI_INI;t.fim=ITI_FIM;t.semData=false}t.itiFix=1;ids.push(t.id)}return ids}
 function syncDatasSeed(){
   const {byKey,byBase}=seedMap(),ids=[];
   for(const t of DB.tasks){if(t.manual||t.edited||!t.key)continue;
@@ -1838,7 +1843,7 @@ window.__invApply=(changes,full)=>{
     else if(i>=0)DB.tasks[i]=c.data;else DB.tasks.push(c.data);
   }
   DB.exc=[...EXCLUIDAS];tirarExcluidas();
-  const mud=[...new Set([...syncAndaimes(),...syncTodas(),...syncDatasSeed(),...limitarDatas()])];if(mud.length)save(mud);else persistLocal();
+  const mud=[...new Set([...syncAndaimes(),...syncTodas(),...syncDatasSeed(),...syncITI(),...limitarDatas()])];if(mud.length)save(mud);else persistLocal();
   fillFilters();renderAll();
 };
 tirarExcluidas();
