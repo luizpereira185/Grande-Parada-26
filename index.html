@@ -851,7 +851,7 @@ function diaMeta(){const sd=selDias();return sd.length?sd[sd.length-1]:todayKey(
 function metaSel(tasks){return plannedAt(tasks,endOf(diaMeta()))}
 // Com dias filtrados, os cards mostram o REALIZADO DO PREVISTO no período (igual à curva):
 // cada atividade conta o % lançado com teto no que era previsto até o fim do último dia; previsto = 100%.
-function realAte(tasks,T){tasks=comData(tasks);if(!tasks.length)return 0;return tasks.reduce((s2,x)=>s2+Math.min(+x.pct||0,frac(x,T)*100),0)/tasks.length}
+function realAte(tasks,T){return realNow(tasks)} // todo % atual conta (o card fica limitado a 100%)
 function visao(tasks){const r=realNow(tasks),m=metaSel(tasks);if(!selDias().length)return {r,m,norm:false,total:r,metaAbs:m};
   const ra=realAte(tasks,endOf(diaMeta()));return {r:m>0.0001?Math.min(100,ra/m*100):100,m:100,norm:true,total:r,metaAbs:m}}
 function rotMeta(){const k=diaMeta();return k===todayKey()?'hoje':fmtDate(k)}
@@ -912,7 +912,7 @@ function chartInner(tasks){
     if(t>b||(t>todayEnd))break;
     let v;
     if(t===bounds[0])v=0;
-    else if(t>=todayEnd||t===b&&b<=todayEnd&&t===bounds[bounds.length-1]&&t>Date.now())v=tasks.reduce((s2,x)=>s2+Math.min(+x.pct||0,capX(x)),0)/n*K;
+    else if(t>=todayEnd||t===b)v=Math.min(100,realNow(tasks)*K); // último ponto (hoje ou fim do filtro): todo % atual conta, limitado a 100%
     else v=tasks.reduce((s2,x)=>s2+Math.min(capX(x),+x.pct||0,frac(x,t)*100),0)/n*K; // % atual da atividade, até o previsto daquele dia (lançamento atrasado entra no dia certo)
     const pv=P(t),df=v-pv,venc=tasks.some(x=>!x.semData&&(+x.pct||0)<100&&dayMs(x.fim||x.ini)+864e5<=Math.min(t,dayMs(hk)));
     rl.push({x:X(t),y:Y(v),v,c:t===bounds[0]?null:venc?'#d64545':Math.round(v)>=Math.round(pv)?'#3fae4a':'#e0a100'});
