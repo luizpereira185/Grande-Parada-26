@@ -134,6 +134,14 @@ svg{width:100%;height:auto;overflow:visible;display:block}
 .fotoPrev img{max-width:90px;max-height:70px;border-radius:6px;border:1px solid var(--border);object-fit:cover}
 .lnk{font-size:10.5px;color:var(--muted);cursor:pointer;text-decoration:underline}
 details.det{margin-top:6px;font-size:11.5px}
+.compBox{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 14px;margin:10px 0}
+.compBox summary{cursor:pointer;font-weight:700;color:var(--brand);font-size:13px}
+.compGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+.compGrid h4{margin:0 0 6px;font-size:12.5px}
+.compGrid table{width:100%;border-collapse:collapse;font-size:11.5px}
+.compGrid td,.compGrid th{padding:4px 6px;border-bottom:1px solid var(--border);text-align:left}
+.compGrid th{color:var(--muted);font-weight:600}.compGrid td.n,.compGrid th.n{text-align:right;white-space:nowrap}
+@media(max-width:760px){.compGrid{grid-template-columns:1fr}}
 details.det summary{cursor:pointer;color:var(--accent);font-size:11px}
 details.det div{white-space:pre-wrap;margin-top:4px;color:var(--muted)}
 .delBtn{border-color:var(--red)!important;color:var(--red)!important;margin-left:6px!important}
@@ -312,11 +320,12 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
   <div class="cards" id="cards"></div>
   <div class="areas" id="tipos"></div>
   <div class="areas" id="areas"></div>
+  <details class="compBox" id="compBox"><summary id="compSum">🔍 Quem compensou · adiantadas × devendo</summary><div id="compList"></div></details>
   <div class="chartbox">
     <h3 id="chartTitle">Curva S — Planejado x Real</h3>
     <div class="muted" id="chartSub"></div>
     <svg id="chart" viewBox="0 0 700 280" role="img" aria-label="Curva S planejado x real"></svg>
-    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia (datas de início e fim)</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo abaixo do planejado (sem atraso) · vermelho = atividade passou da data fim (vale o % atual de cada atividade, no dia programado; hoje mostra o total)</span><span><i style="background:var(--dsm-orange);opacity:.3;height:8px"></i>Hoje</span></div>
+    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia (datas de início e fim)</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde = meta atingida (mesmo compensando) · amarelo abaixo · vermelho abaixo com atividade vencida (vale o % atual de cada atividade, no dia programado; hoje mostra o total)</span><span><i style="background:var(--dsm-orange);opacity:.3;height:8px"></i>Hoje</span></div>
   </div>
   <div class="grid2">
     <div class="panel">
@@ -862,9 +871,10 @@ function status(tasks){
   if(tasks.every(t=>(+t.pct||0)>=100))return {label:'Concluído',cor:'#5bb947',det:'Todas as atividades concluídas'};
   if(dayMs(todayKey())+864e5<=a)return {label:'Programado',cor:'#6b7280',det:'Ainda não começou'};
   // atrasado = alguma atividade passou da data fim sem concluir (atividade longa em andamento não é atraso)
-  const late=tasks.filter(t=>stAtv(t).k==='late').length;
+  const late=tasks.filter(t=>stAtv(t).k==='late').length,vz=visao(tasks),bat=Math.round(vz.r)>=Math.round(vz.m);
+  // meta atingida no total (mesmo compensando atividade vencida com outra adiantada) = verde
+  if(bat)return {label:'Meta batida',cor:'#5bb947',det:late?`Compensado · ${late} atividade(s) vencida(s) a concluir`:'Tudo o que era previsto foi feito'};
   if(late)return {label:'Atrasado',cor:'#d64545',det:`${late} atividade(s) passaram da data fim sem concluir`};
-  if(Math.round(real)>=Math.round(hoje))return {label:'Meta do dia batida',cor:'#5bb947',det:'Tudo o que era até hoje foi feito'};
   return {label:'No prazo',cor:'#5bb947',det:'Nenhuma atividade passou da data fim · em andamento'};
 }
 
@@ -915,7 +925,7 @@ function chartInner(tasks){
     else if(t>=todayEnd||t===b)v=Math.min(100,realNow(tasks)*K); // último ponto (hoje ou fim do filtro): todo % atual conta, limitado a 100%
     else v=tasks.reduce((s2,x)=>s2+Math.min(capX(x),+x.pct||0,frac(x,t)*100),0)/n*K; // % atual da atividade, até o previsto daquele dia (lançamento atrasado entra no dia certo)
     const pv=P(t),df=v-pv,venc=tasks.some(x=>!x.semData&&(+x.pct||0)<100&&dayMs(x.fim||x.ini)+864e5<=Math.min(t,dayMs(hk)));
-    rl.push({x:X(t),y:Y(v),v,c:t===bounds[0]?null:venc?'#d64545':Math.round(v)>=Math.round(pv)?'#3fae4a':'#e0a100'});
+    rl.push({x:X(t),y:Y(v),v,c:t===bounds[0]?null:Math.round(v)>=Math.round(pv)?'#3fae4a':venc?'#d64545':'#e0a100'});
   }
   const rp=rl.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
   // rótulo do planejado acima e do real abaixo quando o planejado está à frente (e vice-versa), para não sobrepor
@@ -930,9 +940,23 @@ function filtText(){
 }
 
 /* ===================== painel ===================== */
+// quem ajudou/atrapalhou o card: % lançado × previsto até o fim do período, em pontos do card
+function renderComp(tk){
+  const el=$('#compList');if(!el)return;tk=comData(tk);
+  if(!tk.length){$('#compSum').textContent='🔍 Quem compensou · adiantadas × devendo';el.innerHTML='<div class="muted" style="margin-top:8px">Sem atividades no filtro.</div>';return}
+  const T=endOf(diaMeta()),m=metaSel(tk),n=tk.length,nm=selDias().length>0,pts=x=>nm?(m>0.0001?x/n/m*100:0):x/n;
+  const L=tk.map(t=>{const prev=frac(t,T)*100,p=+t.pct||0;return {t,prev,p,s:p-prev}});
+  const ad=L.filter(x=>x.s>0.5).sort((a,b)=>b.s-a.s),dv=L.filter(x=>x.s<-0.5).sort((a,b)=>a.s-b.s);
+  const sa=ad.reduce((a,x)=>a+x.s,0),sd=dv.reduce((a,x)=>a+x.s,0);
+  $('#compSum').textContent=`🔍 Quem compensou até ${rotMeta()} · ${ad.length} adiantada(s) +${pts(sa).toFixed(1)} pts × ${dv.length} devendo ${pts(sd).toFixed(1)} pts`;
+  const tb=(arr,cor)=>arr.length?`<table><tr><th>Atividade</th><th>Líder · área</th><th class="n">Previsto</th><th class="n">Lançado</th><th class="n">No card</th></tr>${arr.slice(0,40).map(x=>`<tr><td>${esc(x.t.name)}${stAtv(x.t).k==='late'?' <span style="color:var(--red);font-weight:700">· vencida</span>':''}</td><td>${esc(x.t.lider||'—')} · ${esc(x.t.area||'—')}</td><td class="n">${x.prev.toFixed(0)}%</td><td class="n">${x.p.toFixed(0)}%</td><td class="n" style="color:${cor};font-weight:700">${x.s>0?'+':''}${pts(x.s).toFixed(1)}</td></tr>`).join('')}</table>${arr.length>40?`<div class="muted">… e mais ${arr.length-40}</div>`:''}`:'<div class="muted">Nenhuma.</div>';
+  el.innerHTML=`<div class="muted" style="margin-top:6px">"No card" = quantos pontos cada atividade soma ou tira do realizado do card${nm?" (100 = meta do período)":" (pontos percentuais)"}. Adiantada = lançou mais do que o previsto até ${rotMeta()}; devendo = lançou menos.</div>
+    <div class="compGrid"><div><h4 style="color:var(--dsm-green)">✅ Ajudaram (adiantadas)</h4>${tb(ad,'var(--dsm-green)')}</div><div><h4 style="color:var(--red)">⚠️ Ficaram devendo</h4>${tb(dv,'var(--red)')}</div></div>`;
+}
 function renderPainel(){
   const tk=filtered(),vz=visao(tk),real=vz.r,plan=vz.m,falta=Math.round(real)>=Math.round(plan)?0:Math.max(0,plan-real),st=status(tk),rm=rotMeta();
   const ok=tk.filter(t=>t.pct>=100).length,late=tk.filter(t=>stAtv(t).k==='late').length;
+  renderComp(tk);
   $('#cards').innerHTML=`
     <div class="card"><b>${real.toFixed(1)}%</b><span>${vz.norm?`Realizado do previsto até ${rm}`:'Avanço real'}</span></div>
     <div class="card"><b>${plan.toFixed(1)}%</b><span>${vz.norm?`Previsto até o fim de ${rm} (${vz.metaAbs.toFixed(1)}% do total)`:`Meta até o fim de ${rm}`}</span></div>
@@ -957,7 +981,7 @@ function renderPainel(){
   const baseA=DB.tasks.filter(t=>(!F.lider||eqN(t.lider,F.lider))&&(!F.dia||inDay(t,F.dia))&&passTipo(t));
   $('#areas').innerHTML=uniq(baseA.map(t=>t.area)).map(a=>{const x=baseA.filter(t=>eqN(t.area,a)),vz=visao(x),r=vz.r,m=vz.m,
       ok=x.filter(t=>t.pct>=100).length,lt=x.filter(t=>stAtv(t).k==='late').length,
-      cor=lt?'var(--red)':Math.round(r)>=Math.round(m)?'var(--dsm-green)':'var(--dsm-orange)'; // vermelho só se alguma passou da data fim
+      cor=Math.round(r)>=Math.round(m)?'var(--dsm-green)':lt?'var(--red)':'var(--dsm-orange)'; // meta batida (mesmo compensada) = verde
     return `<div class="area ${eqN(F.area,a)?'sel':''}" data-area="${esc(a)}" style="border-left-color:${cor}" title="Clique para filtrar">
       <div class="t">${esc(a)}</div>
       <div class="v"><b style="color:${cor}">${r.toFixed(0)}%</b><span>meta ${rotMeta()} ${m.toFixed(0)}%<br>${ok}/${x.length} concl.${lt?` · <span style="color:var(--red);font-weight:700;font-size:10.5px">${lt} atras.</span>`:''}</span></div>
