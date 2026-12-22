@@ -72,7 +72,7 @@ tr.sel td{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .chip{font-size:11px;border:1px solid var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--card));border-radius:20px;padding:2px 9px;cursor:pointer}
 
-.cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:10px 0}
+.cards{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:10px 0}
 .card{background:var(--card);border:1px solid var(--border);border-top:3px solid var(--dsm-cyan);border-radius:10px;padding:10px 12px}
 .card:nth-child(2){border-top-color:var(--planned)}.card:nth-child(3){border-top-color:var(--dsm-orange)}.card:nth-child(4){border-top-color:var(--dsm-green)}.card:nth-child(5){border-top-color:var(--red)}
 .card b{display:block;font-size:21px;color:var(--brand)}
@@ -134,8 +134,9 @@ svg{width:100%;height:auto;overflow:visible;display:block}
 .fotoPrev img{max-width:90px;max-height:70px;border-radius:6px;border:1px solid var(--border);object-fit:cover}
 .lnk{font-size:10.5px;color:var(--muted);cursor:pointer;text-decoration:underline}
 details.det{margin-top:6px;font-size:11.5px}
-.compBox{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 14px;margin:10px 0}
-.compBox summary{cursor:pointer;font-weight:700;color:var(--brand);font-size:13px}
+.compBox{background:transparent;border:1px dashed var(--border);border-radius:12px;padding:8px 12px;margin:18px 0 6px;opacity:.85}
+.compBox[open]{opacity:1;background:var(--card)}
+.compBox summary{cursor:pointer;font-weight:600;color:var(--muted);font-size:12px}
 .compGrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
 .compGrid h4{margin:0 0 6px;font-size:12.5px}
 .compGrid table{width:100%;border-collapse:collapse;font-size:11.5px}
@@ -188,6 +189,7 @@ details.det div{white-space:pre-wrap;margin-top:4px;color:var(--muted)}
 .tp-iti{background:#e6f6e1;color:#2e6b1f;border-color:#a8d99a}@media (prefers-color-scheme: dark){.tp-iti{background:#173016;color:#9fe08c}}.area.tipo-iti{border-left-color:var(--dsm-green)!important}
 .area.tipo-perf{border-left-color:var(--dsm-orange)!important}.area.tipo-mand{border-left-color:var(--dsm-purple)!important}.area.tipo-and{border-left-color:var(--dsm-cyan)!important}
 .tag.foraesc{border-color:#c47f00;color:#c47f00;font-weight:700}
+.tag.semhh{border-color:#d64545;color:#d64545;font-weight:700;background:color-mix(in srgb,#d64545 10%,transparent)}
 .tag.semdata{border-color:var(--red);color:var(--red);font-weight:700}
 .turnoHoje{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 10px}
 .turnoHoje .area .t{font-size:12px}
@@ -320,7 +322,6 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
   <div class="cards" id="cards"></div>
   <div class="areas" id="tipos"></div>
   <div class="areas" id="areas"></div>
-  <details class="compBox" id="compBox"><summary id="compSum">🔍 Quem compensou · adiantadas × devendo</summary><div id="compList"></div></details>
   <div class="chartbox">
     <h3 id="chartTitle">Curva S — Planejado x Real</h3>
     <div class="muted" id="chartSub"></div>
@@ -343,6 +344,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
     <button class="primary" id="expRel">📄 Gerar relatório (PDF)</button>
     <button class="secondary" id="printBtn">🖨️ Imprimir tela</button>
   </div>
+  <details class="compBox noprint" id="compBox"><summary id="compSum">🔍 Quem compensou · adiantadas × devendo</summary><div id="compList"></div></details>
 </section>
 
 <!-- ================= ATIVIDADES ================= -->
@@ -355,7 +357,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
   <div class="controls">
     <label>Mostrar<select id="fStatus">
       <option value="">Todas</option><option value="pend">Não iniciadas (0%)</option><option value="and">Em andamento</option>
-      <option value="ok">Concluídas (100%)</option><option value="late">Atrasadas (passou da data fim)</option><option value="hoje">Programadas para hoje</option><option value="adic">Adicionais (fora da programação)</option><option value="semdata">Sem data na planilha</option></select></label>
+      <option value="ok">Concluídas (100%)</option><option value="late">Atrasadas (passou da data fim)</option><option value="hoje">Programadas para hoje</option><option value="adic">Adicionais (fora da programação)</option><option value="semdata">Sem data na planilha</option><option value="semhh">Faltando HH</option></select></label>
     <label>Pesquisar<input type="text" id="busca" placeholder="🔎 ordem, descrição, equipamento, executante..."></label>
   </div>
   <div class="muted" id="count" style="margin:4px 0 8px"></div>
@@ -941,6 +943,7 @@ function filtText(){
 
 /* ===================== painel ===================== */
 // quem ajudou/atrapalhou o card: % lançado × previsto até o fim do período, em pontos do card
+function fmtHH(v){return (Math.round(v*10)/10).toLocaleString('pt-BR',{maximumFractionDigits:1})+' h'}
 function renderComp(tk){
   const el=$('#compList');if(!el)return;tk=comData(tk);
   if(!tk.length){$('#compSum').textContent='🔍 Quem compensou · adiantadas × devendo';el.innerHTML='<div class="muted" style="margin-top:8px">Sem atividades no filtro.</div>';return}
@@ -957,12 +960,14 @@ function renderPainel(){
   const tk=filtered(),vz=visao(tk),real=vz.r,plan=vz.m,falta=Math.round(real)>=Math.round(plan)?0:Math.max(0,plan-real),st=status(tk),rm=rotMeta();
   const ok=tk.filter(t=>t.pct>=100).length,late=tk.filter(t=>stAtv(t).k==='late').length;
   renderComp(tk);
+  const semHH=tk.filter(t=>!(+t.hh>0)).length,hhPlan=tk.reduce((a,t)=>a+(+t.hh||0),0),hhReal=tk.reduce((a,t)=>a+(+t.hh||0)*Math.min(100,+t.pct||0)/100,0);
   $('#cards').innerHTML=`
     <div class="card"><b>${real.toFixed(1)}%</b><span>${vz.norm?`Realizado do previsto até ${rm}`:'Avanço real'}</span></div>
     <div class="card"><b>${plan.toFixed(1)}%</b><span>${vz.norm?`Previsto até o fim de ${rm} (${vz.metaAbs.toFixed(1)}% do total)`:`Meta até o fim de ${rm}`}</span></div>
     <div class="card"><b style="color:${falta<0.05?'var(--dsm-green)':'var(--brand)'}">${falta<0.05?'✓ batida':falta.toFixed(1)+' p.p.'}</b><span>Falta para a meta de ${rm}</span></div>
     <div class="card"><b>${ok}/${tk.length}</b><span>Concluídas</span></div>
     <div class="card"><b style="color:${late?'var(--red)':'var(--brand)'}">${late}</b><span>Atrasadas (passou da data fim)</span></div>
+    <div class="card" title="Soma das horas (HH) planejadas das atividades no filtro · realizadas = HH × % lançado"><b>${fmtHH(hhPlan)}</b><span>HH planejadas de manutenção · ${fmtHH(hhReal)} realizadas${semHH?` · <b style="display:inline;font-size:inherit;color:var(--red)">${semHH} faltando HH</b>`:''}</span></div>
     <div class="card" style="border-top-color:${st.cor}"><b style="font-size:16px;color:${st.cor}">${st.label}</b><span>${st.det||'Status'}</span></div>`;
   // cartões por tipo (respeitam líder, dia e área)
   const baseT=DB.tasks.filter(t=>(!F.lider||eqN(t.lider,F.lider))&&(!F.dia||inDay(t,F.dia))&&(!F.area||eqN(t.area,F.area)));
@@ -1022,6 +1027,7 @@ function listaFiltrada(){
     if(f==='hoje'&&!(inDay(t,todayKey())&&p<100))return false;
     if(f==='adic'&&!t.manual)return false;
     if(f==='semdata'&&!t.semData)return false;
+    if(f==='semhh'&&+t.hh>0)return false;
     if(q&&!norm([TURNO_TXT[turnoDe(t)],t.item,t.ordem,t.name,t.det,t.equip,t.area,t.lider,t.exec,t.forn,t.obs,t.acao,t.tipo].join(' ')).includes(q))return false;
     return true;
   }).sort((a,b)=>(!!a.semData-!!b.semData)||a.ini.localeCompare(b.ini)||String(a.lider).localeCompare(b.lider)||(+a.item||0)-(+b.item||0));
@@ -1039,7 +1045,7 @@ function rowHtml(t){
           <span class="tag">📅 ${datas}</span>${t.foraEscopo?'<span class="tag foraesc" title="Andaime fora do escopo base">fora do escopo base</span>':''}${t.semData?'<span class="tag semdata" title="Sem data na planilha: não entra na curva nem nos dias até ganhar uma data">data a definir</span>':''}
           ${t.area?`<span class="tag">${esc(t.area)}</span>`:''}${t.equip?`<span class="tag">${esc(t.equip)}</span>`:''}
           ${t.ordem?`<span class="tag">Ordem ${esc(t.ordem)}</span>`:''}
-          <select class="tsel tn-${turnoDe(t)}" data-turnosel="${id}" title="Turno da atividade${t.turnoOrig||t.turno?' (planilha: '+esc(t.turnoOrig||t.turno)+')':''}">${['1','2','0'].map(k=>`<option value="${k}" ${turnoDe(t)===k?'selected':''}>${k==='1'?'☀️ 1º turno':k==='2'?'🌙 2º turno':'Turno a definir'}</option>`).join('')}</select>${t.hh?`<span class="tag">${esc(t.hh)} HH</span>`:''}
+          <select class="tsel tn-${turnoDe(t)}" data-turnosel="${id}" title="Turno da atividade${t.turnoOrig||t.turno?' (planilha: '+esc(t.turnoOrig||t.turno)+')':''}">${['1','2','0'].map(k=>`<option value="${k}" ${turnoDe(t)===k?'selected':''}>${k==='1'?'☀️ 1º turno':k==='2'?'🌙 2º turno':'Turno a definir'}</option>`).join('')}</select>${(+t.hh>0)?`<span class="tag">${esc(t.hh)} HH</span>`:`<span class="tag semhh" title="Preencha o HH em ✏️ Alterar">⏱ faltando HH</span>`}
           ${t.forn&&t.forn!=='INTERNO'?`<span class="tag">${esc(t.forn)}</span>`:''}${t.edited?`<span class="tag" title="Alterada em ${fmtDT(t.edited)}">✏️ alterada</span>`:''}
         </div>
       </div>
