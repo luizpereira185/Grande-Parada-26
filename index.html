@@ -316,7 +316,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
     <h3 id="chartTitle">Curva S — Planejado x Real</h3>
     <div class="muted" id="chartSub"></div>
     <svg id="chart" viewBox="0 0 700 280" role="img" aria-label="Curva S planejado x real"></svg>
-    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia (datas de início e fim)</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo abaixo do planejado (sem atraso) · vermelho = atividade passou da data fim (o % entra no dia em que foi lançado)</span><span><i style="background:var(--dsm-orange);opacity:.3;height:8px"></i>Hoje</span></div>
+    <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia (datas de início e fim)</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo abaixo do planejado (sem atraso) · vermelho = atividade passou da data fim (o % conta no dia programado; se lançado acima do previsto, a curva sobe)</span><span><i style="background:var(--dsm-orange);opacity:.3;height:8px"></i>Hoje</span></div>
   </div>
   <div class="grid2">
     <div class="panel">
@@ -909,7 +909,7 @@ function chartInner(tasks){
     let v;
     if(t===bounds[0])v=0;
     else if(t>=todayEnd||t===b&&b<=todayEnd&&t===bounds[bounds.length-1]&&t>Date.now())v=realNow(tasks)*K;
-    else v=tasks.reduce((s2,x)=>s2+pctEm(x,t),0)/n*K;
+    else v=tasks.reduce((s2,x)=>s2+Math.max(Math.min(+x.pct||0,frac(x,t)*100),pctEm(x,t)),0)/n*K; // o maior entre: % atual no dia programado (lançamento atrasado não prejudica) e o % já lançado naquele dia (adiantamento aparece)
     const pv=P(t),df=v-pv,venc=tasks.some(x=>!x.semData&&(+x.pct||0)<100&&dayMs(x.fim||x.ini)+864e5<=Math.min(t,dayMs(hk)));
     rl.push({x:X(t),y:Y(v),v,c:t===bounds[0]?null:venc?'#d64545':Math.round(v)>=Math.round(pv)?'#3fae4a':'#e0a100'});
   }
