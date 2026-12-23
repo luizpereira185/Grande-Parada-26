@@ -179,6 +179,23 @@ details.det div{white-space:pre-wrap;margin-top:4px;color:var(--muted)}
 .acForm{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,.9fr) auto auto;gap:8px;align-items:end}
 .acRow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(120px,190px) 44px auto;gap:10px;align-items:center;padding:9px 4px;border-top:1px solid var(--border)}
 .acRow:first-child{border-top:none}
+.ceH{margin:4px 0 10px;font-size:18px}
+.acForm.ceForm{grid-template-columns:repeat(4,minmax(0,1fr))}.acForm.ceForm .w{grid-column:span 2}
+@media(max-width:800px){.acForm.ceForm{grid-template-columns:1fr 1fr}.acForm.ceForm .w{grid-column:1/-1}}
+.ceRow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 120px 150px auto;gap:10px;align-items:center;padding:10px 4px;border-top:1px solid var(--border)}
+.ceRow:first-child{border-top:none}.ceRow .nm{font-weight:700;font-size:13px}.ceRow .mu{font-size:11px;color:var(--muted);margin-top:2px}
+.ceRow .dt{font-size:12px;line-height:1.45}.ceRow .al{font-size:11px;font-weight:700;color:var(--red)}
+.ceRow select{width:100%}
+.ceTabH{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ceTabWrap{max-height:420px;overflow:auto}
+#days[hidden]{display:none!important}
+#ceTab td:first-child{min-width:150px;max-width:220px}#ceTab td:first-child b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#ceTab{width:100%;font-size:12px}#ceTab th{text-align:left;white-space:nowrap;position:sticky;top:0;background:var(--panel,inherit)}#ceTab td{vertical-align:top}
+#ceTab .stp{white-space:nowrap;font-size:10px}#ceTab .al{color:var(--red);font-weight:700}#ceTab .mu{color:var(--muted);font-size:11px}
+.tag.ceTag{border-color:#e0a100;color:#b07d00;font-weight:700}.tag.ceTag.late{border-color:var(--red);color:var(--red)}
+.ceMini{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin:2px 0 8px}.ceMini b{font-size:18px}
+body.modo-ver #ceFormPanel,body.modo-ver [data-ceedit],body.modo-ver [data-cedel]{display:none!important}
+@media(max-width:800px){.ceRow{grid-template-columns:1fr}}
 .rvProj{border:1px solid var(--border);border-left:4px solid var(--brand);border-radius:12px;padding:12px 14px;margin:6px 0 12px}
 .rvTop{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .rvTop b{font-size:15px}.rvBig{font-size:24px;font-weight:800}
@@ -316,6 +333,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
   <button type="button" data-tab="ativ">🛠️ Atividades</button>
   <button type="button" data-tab="acel">🚂 Acelera Mairinque</button>
   <button type="button" data-tab="eng">🔧 Engenharia de Confiabilidade</button>
+  <button type="button" data-tab="ext">🚚 Conserto externo</button>
   <button type="button" data-tab="she">🦺 Ocorrências SHE</button>
   <button type="button" data-tab="cfg">⚙️ Planilha e cadastro</button>
 </nav>
@@ -350,9 +368,10 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
       <div class="tablewrap"><table id="tLider"></table></div>
     </div>
     <div class="panel">
-      <h2>Por dia</h2>
-      <div class="muted" style="margin-bottom:6px">Clique no dia para filtrar · passe o mouse para ver as atividades e concluídas.</div>
-      <div class="days" id="days"></div>
+      <h2 class="ceTabH">🚚 Conserto externo <button class="secondary noprint" type="button" id="ceVer">Ver todos →</button></h2>
+      <div class="muted" id="ceTabSub" style="margin-bottom:6px">Itens fora da planta · para incluir, clique em 🚚 na atividade (aba Atividades).</div>
+      <div class="tablewrap ceTabWrap"><table id="ceTab"></table></div>
+      <div class="days" id="days" hidden></div>
     </div>
   </div>
   <div class="actionsrow noprint">
@@ -440,6 +459,37 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
 </section>
 
 <!-- ================= OCORRÊNCIAS SHE ================= -->
+<section id="tabExt" hidden>
+  <h2 class="ceH">🚚 Conserto externo <span class="muted" style="font-size:12px;font-weight:400">Peças e equipamentos fora da planta (usinagem, recuperação, calibração…) · <span id="ceStatus"></span></span></h2>
+  <div class="cards" id="ceCards"></div>
+  <div class="panel" id="ceFormPanel">
+    <h2 id="ceFormT">Registrar item enviado para conserto</h2>
+    <div class="acForm ceForm">
+      <label class="w">Item / peça *<input id="ceItem" placeholder="Ex.: Redutor do moinho de bolas"></label>
+      <label>Equipamento / TAG<input id="ceEquip" placeholder="TAG"></label>
+      <label>Área<input id="ceArea" list="areasList" placeholder="Área"></label>
+      <label>Fornecedor *<input id="ceForn" list="ceFornList" placeholder="Empresa"><datalist id="ceFornList"></datalist></label>
+      <label class="w">Serviço<input id="ceServ" placeholder="Ex.: recuperação de eixo, troca de rolamentos, usinagem"></label>
+      <label>Saída da planta *<input id="ceSaida" type="date"></label>
+      <label>Previsão de retorno *<input id="cePrev" type="date"></label>
+      <label>Retornou em<input id="ceRet" type="date"></label>
+      <label>Status<select id="ceSt"></select></label>
+      <label class="w">Atividade da parada vinculada<input id="ceAtiv" list="ceAtivList" placeholder="Opcional — para alertar se voltar depois do fim da atividade"><datalist id="ceAtivList"></datalist></label>
+      <label>Responsável<input id="ceResp" list="lideresList" placeholder="Nome"></label>
+      <label>Pedido / NF<input id="ceDoc" placeholder="Nº"></label>
+      <label class="w">Observação<input id="ceObs" placeholder="Situação, orçamento, pendências…"></label>
+      <button class="primary" id="ceAdd" type="button">Registrar</button>
+      <button class="secondary" id="ceCancel" type="button" hidden>Cancelar</button>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Itens em conserto externo</h2>
+    <div class="enTools"><label>Mostrar <select id="ceFSt"><option value="pend">Pendentes (ainda não voltaram)</option><option value="late">Retorno atrasado</option><option value="risco">Em risco para a parada</option><option value="">Todos</option><option value="fim">Retornados / instalados</option></select></label>
+      <label>Pesquisar <input id="ceBusca" placeholder="🔎 item, TAG, fornecedor…"></label></div>
+    <div id="ceList"></div>
+  </div>
+</section>
+
 <section id="tabShe" hidden>
   <div class="acHead"><h2>🦺 Ocorrências de SHE e ações aplicadas</h2><span class="muted" id="sheStatus"></span><span style="margin-left:auto"></span><button class="modoTag" type="button" id="sheLogin">🔒 Registrar / editar (senha SHE)</button><button class="modoTag" type="button" id="sheSair">✏️ Edição SHE · sair</button></div>
   <div class="cards" id="sheCards"></div>
@@ -696,7 +746,8 @@ function withKeys(rows){
     return {...r,key,id:hashId(key)};
   });
 }
-function newTask(r){r={...r,ini:r.ini>FIM_INV?FIM_INV:r.ini,fim:((r.fim||r.ini)>FIM_INV?FIM_INV:(r.fim||r.ini))};return {id:r.id,key:r.key,item:r.item??'',forn:r.forn||'',pedido:r.pedido||'',tipo:r.tipo||'',lider:unifLider(r.lider),turno:r.turno||'',ptw:r.ptw||'',ordem:r.ordem||'',plano:r.plano||'',area:clean(r.area),equip:r.equip||'',name:r.name,det:r.det||'',hh:+r.hh||0,qnt:r.qnt||'',exec:r.exec||'',rec:r.rec||'',ini:r.ini,fim:r.fim||r.ini,pct:0,hist:[],upd:null,updBy:'',obs:'',acao:'',foto:null,manual:!!r.manual,semData:!!r.semData,foraEscopo:!!r.foraEscopo}}
+const ITI_INI='2026-12-21',ITI_FIM='2027-01-09'; // janela geral do NR-13 (fornecedor ITI)
+function newTask(r){if(isITI({forn:r.forn}))r={...r,ini:ITI_INI,fim:ITI_FIM,semData:false};r={...r,ini:r.ini>FIM_INV?FIM_INV:r.ini,fim:((r.fim||r.ini)>FIM_INV?FIM_INV:(r.fim||r.ini))};return {id:r.id,key:r.key,item:r.item??'',forn:r.forn||'',pedido:r.pedido||'',tipo:r.tipo||'',lider:unifLider(r.lider),turno:r.turno||'',ptw:r.ptw||'',ordem:r.ordem||'',plano:r.plano||'',area:clean(r.area),equip:r.equip||'',name:r.name,det:r.det||'',hh:+r.hh||0,qnt:r.qnt||'',exec:r.exec||'',rec:r.rec||'',ini:r.ini,fim:r.fim||r.ini,pct:0,hist:[],upd:null,updBy:'',obs:'',acao:'',foto:null,manual:!!r.manual,semData:!!r.semData,foraEscopo:!!r.foraEscopo}}
 
 let DB={tasks:[]};
 try{const r=JSON.parse(localStorage.getItem(KEY)||'null');if(r&&Array.isArray(r.tasks))DB=r}catch(e){}
@@ -976,6 +1027,7 @@ function renderComp(tk){
     <div class="compGrid"><div><h4 style="color:var(--dsm-green)">✅ Ajudaram (adiantadas)</h4>${tb(ad,'var(--dsm-green)')}</div><div><h4 style="color:var(--red)">⚠️ Ficaram devendo</h4>${tb(dv,'var(--red)')}</div></div>`;
 }
 function renderPainel(){
+  try{renderCeResumo()}catch(e){console.error(e)}
   const tk=filtered(),vz=visao(tk),real=vz.r,plan=vz.m,falta=Math.round(real)>=Math.round(plan)?0:Math.max(0,plan-real),st=status(tk),rm=rotMeta();
   const ok=tk.filter(t=>t.pct>=100).length,late=tk.filter(t=>stAtv(t).k==='late').length;
   renderComp(tk);
@@ -1061,7 +1113,7 @@ function rowHtml(t){
         <div class="meta">
           ${t.tipo?`<span class="tp tp-${tipoCls(t.tipo)}">${esc(t.tipo)}</span>`:''}${t.manual?'<span class="stp adic">Adicional</span>':''}<span class="stp" style="background:${s.cor}">${s.txt}</span>
           <span class="tag lider">${esc(t.lider||'sem líder')}</span>
-          <span class="tag">📅 ${datas}</span>${t.foraEscopo?'<span class="tag foraesc" title="Andaime fora do escopo base">fora do escopo base</span>':''}${t.semData?'<span class="tag semdata" title="Sem data na planilha: não entra na curva nem nos dias até ganhar uma data">data a definir</span>':''}
+          ${ceTagAtv(t)}<span class="tag">📅 ${datas}</span>${t.foraEscopo?'<span class="tag foraesc" title="Andaime fora do escopo base">fora do escopo base</span>':''}${t.semData?'<span class="tag semdata" title="Sem data na planilha: não entra na curva nem nos dias até ganhar uma data">data a definir</span>':''}
           ${t.area?`<span class="tag">${esc(t.area)}</span>`:''}${t.equip?`<span class="tag">${esc(t.equip)}</span>`:''}
           ${t.ordem?`<span class="tag">Ordem ${esc(t.ordem)}</span>`:''}
           <select class="tsel tn-${turnoDe(t)}" data-turnosel="${id}" title="Turno da atividade${t.turnoOrig||t.turno?' (planilha: '+esc(t.turnoOrig||t.turno)+')':''}">${['1','2','0'].map(k=>`<option value="${k}" ${turnoDe(t)===k?'selected':''}>${k==='1'?'☀️ 1º turno':k==='2'?'🌙 2º turno':'Turno a definir'}</option>`).join('')}</select>${(+t.hh>0)?`<span class="tag">${esc(t.hh)} HH</span>`:`<span class="tag semhh" title="Preencha o HH em ✏️ Alterar">⏱ faltando HH</span>`}
@@ -1075,7 +1127,7 @@ function rowHtml(t){
       </div>
     </div>
     <div class="bar"><i data-barfor="${id}" style="width:${+t.pct||0}%"></i></div>
-    <div class="upd">${t.upd?`🕒 Atualizado em ${fmtDT(t.upd)}${t.updBy?' por '+esc(t.updBy):''} · ${(t.hist||[]).length} lançamento(s)`:'Sem lançamento ainda'}${(t.hist||[]).length?` · <span class="lnk" data-undo="${id}">desfazer último</span>`:''}<button class="editBtn noprint" data-edit="${id}" type="button">✏️ Alterar</button><button class="editBtn delBtn noprint" data-del="${id}" type="button" title="Excluir esta atividade">🗑️ Excluir</button></div>
+    <div class="upd">${t.upd?`🕒 Atualizado em ${fmtDT(t.upd)}${t.updBy?' por '+esc(t.updBy):''} · ${(t.hist||[]).length} lançamento(s)`:'Sem lançamento ainda'}${(t.hist||[]).length?` · <span class="lnk" data-undo="${id}">desfazer último</span>`:''}<button class="editBtn noprint" data-edit="${id}" type="button">✏️ Alterar</button><button class="editBtn noprint" data-ext="${id}" type="button" title="Enviar para conserto externo">🚚 Conserto externo</button><button class="editBtn delBtn noprint" data-del="${id}" type="button" title="Excluir esta atividade">🗑️ Excluir</button></div>
     ${(t.det||t.exec||t.rec||t.ptw||t.pedido)?`<details class="det"><summary>Detalhes da programação</summary><div>${t.exec?'<b>Executante(s):</b> '+esc(t.exec)+'\n':''}${t.rec?'<b>Recursos:</b> '+esc(t.rec)+'\n':''}${t.ptw?'<b>PTW:</b> '+esc(t.ptw)+'  ':''}${t.pedido&&t.pedido!=='N/A'?'<b>Pedido:</b> '+esc(t.pedido)+'  ':''}${t.plano&&t.plano!=='N/A'?'<b>Plano:</b> '+esc(t.plano):''}${t.det?'\n\n'+esc(t.det):''}</div></details>`:''}
     <div class="obsRow">
       <input type="text" data-obs="${id}" placeholder="Observações..." value="${esc(t.obs)}">
@@ -1208,6 +1260,7 @@ function excluirAtv(id){const t=byId(id);if(!t)return false;
 $('#edDel').onclick=()=>{if(excluirAtv(edId))fechar('edBg')};
 document.addEventListener('click',e=>{
   const ed=e.target.closest('[data-edit]');if(ed){pedirEdicao(ed.dataset.edit);return}
+  const ex=e.target.closest('[data-ext]');if(ex){ceDaAtividade(ex.dataset.ext);return}
   const dl=e.target.closest('[data-del]');if(dl){excluirAtv(dl.dataset.del);return}
   const c=e.target.closest('[data-close]');if(c){fechar(c.dataset.close);return}
   if(e.target.classList&&e.target.classList.contains('modalBg'))e.target.hidden=true;
@@ -1464,16 +1517,16 @@ $('#printBtn').onclick=()=>window.print();
 /* ===================== abas ===================== */
 let TAB='painel';
 function setTab(t){TAB=t;
-  $('#tabPainel').hidden=t!=='painel';$('#tabAtiv').hidden=t!=='ativ';$('#tabCfg').hidden=t!=='cfg';$('#tabAcel').hidden=t!=='acel';$('#tabShe').hidden=t!=='she';$('#tabEng').hidden=t!=='eng';
-  $('#filters').hidden=t==='cfg'||t==='acel'||t==='she'||t==='eng';
+  $('#tabPainel').hidden=t!=='painel';$('#tabAtiv').hidden=t!=='ativ';$('#tabCfg').hidden=t!=='cfg';$('#tabAcel').hidden=t!=='acel';$('#tabShe').hidden=t!=='she';$('#tabEng').hidden=t!=='eng';$('#tabExt').hidden=t!=='ext';
+  $('#filters').hidden=t==='cfg'||t==='acel'||t==='she'||t==='eng'||t==='ext';
   document.body.classList.toggle('modo-trem',t==='acel');document.body.classList.toggle('modo-seg',t==='she');document.body.classList.toggle('modo-eng',t==='eng');
-  {const n=$('#subInfo').childNodes[0];if(n&&n.nodeType===3)n.textContent=t==='acel'?'Programa Acelera · Mairinque':t==='eng'?'Engenharia de Confiabilidade · Mairinque':t==='she'?'Segurança · Mairinque':'Grande Parada 26/27 · Mairinque'}
-  $('#hTitulo').textContent=t==='acel'?'Acelera Mairinque · Acompanhamento de Atividades':t==='eng'?'Engenharia de Confiabilidade · Acompanhamento de Atividades':t==='she'?'Segurança · Ocorrências de SHE':'Grande Parada 26/27 · Acompanhamento de Atividades';
+  {const n=$('#subInfo').childNodes[0];if(n&&n.nodeType===3)n.textContent=t==='acel'?'Programa Acelera · Mairinque':t==='eng'?'Engenharia de Confiabilidade · Mairinque':t==='ext'?'Conserto externo · Mairinque':t==='she'?'Segurança · Mairinque':'Grande Parada 26/27 · Mairinque'}
+  $('#hTitulo').textContent=t==='acel'?'Acelera Mairinque · Acompanhamento de Atividades':t==='eng'?'Engenharia de Confiabilidade · Acompanhamento de Atividades':t==='ext'?'Conserto externo · Peças e equipamentos fora da planta':t==='she'?'Segurança · Ocorrências de SHE':'Grande Parada 26/27 · Acompanhamento de Atividades';
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
   renderAll();window.scrollTo({top:0});
 }
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
-function renderAll(){if(TAB==='painel')renderPainel();if(TAB==='ativ')renderList();if(TAB==='acel')renderAcel();if(TAB==='eng')renderEng();if(TAB==='she')renderShe();if(TAB==='cfg'){renderFora();renderRest()}}
+function renderAll(){if(TAB==='painel')renderPainel();if(TAB==='ativ')renderList();if(TAB==='acel')renderAcel();if(TAB==='eng')renderEng();if(TAB==='ext')renderCe();if(TAB==='she')renderShe();if(TAB==='cfg'){renderFora();renderRest()}}
 setInterval(()=>{if(TAB==='painel')renderPainel()},300000); // vira o dia sozinho
 
 /* ===================== e-mail de reporte (da aba aberta) ===================== */
@@ -1493,6 +1546,9 @@ function gerarReporte(){
     corpo=`Segue o status das ocorrências de SHE em ${quando}.\n\nRESUMO\n• Registradas: ${SHE.length}\n• Abertas: ${c('aberta').length}\n• Em tratamento: ${c('trat').length}\n• Tratadas: ${c('ok').length}`+
       (ab.length?`\n\nPENDENTES (abertas e em tratamento)\n`+ab.slice(0,20).map(o=>`• ${o.data?fmtDate(o.data):'—'} · ${o.tipo} · ${o.local||'—'}${o.area?' ('+o.area+')':''} — ${SHE_ST[o.status][0]}${o.resp?' — resp.: '+o.resp:''}\n  Ação: ${o.acao||'ainda não registrada'}`).join('\n'):'')+
       (c('ok').length?`\n\nTRATADAS RECENTEMENTE\n`+c('ok').sort((a,b)=>(b.data||'').localeCompare(a.data||'')).slice(0,8).map(o=>`• ${o.data?fmtDate(o.data):'—'} · ${o.local||'—'} — ${o.acao||''}`).join('\n'):'')}
+  else if(TAB==='ext'){nome='Conserto externo';const A=ceCalc(),pend=CE.filter(ceAberto).sort(ceOrd);
+    corpo=`Segue o status dos itens em conserto externo em ${quando}.\n\nRESUMO\n• Itens fora da planta: ${A.fora}\n• Aguardando envio: ${A.aguard}\n• Retorno atrasado: ${A.late}\n• Retornam nos próximos 7 dias: ${A.sem}\n• Em risco para a parada (retorno depois do fim da atividade/parada): ${A.risco}\n• Já retornaram / instalados: ${A.fim}`+
+      (pend.length?`\n\nPENDENTES\n`+pend.slice(0,25).map(c=>`• ${c.item}${c.equip?' ('+c.equip+')':''} — ${c.forn} — ${CE_ST[c.status][0]} — saída ${fmtDate(c.saida)} · previsão ${fmtDate(c.prev)}${ceLate(c)?' · ATRASADO':''}${ceRisco(c)?' · RISCO P/ PARADA':''}${c.serv?'\n  Serviço: '+c.serv:''}`).join('\n'):'')}
   else if(TAB==='acel'||TAB==='eng'){const tk=TAB==='acel'?ACEL:ENG;nome=TAB==='acel'?'Acelera Mairinque':'Engenharia de Confiabilidade';
     const fd=F.dia;F.dia='';let r;try{r=repResumo(tk)}finally{F.dia=fd}
     const and=tk.filter(t=>t.pct>0&&t.pct<100&&stAtv(t).k!=='late');
@@ -1534,6 +1590,7 @@ function svgParaPng(svg,larg=1100,tit='',sub=''){return new Promise((res,rej)=>{
     res(cv.toDataURL('image/png'))};
   img.onerror=rej;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(cl))})}
 async function repImagens(){
+  if(TAB==='ext')return [];
   const id=TAB==='acel'?'#acChart':TAB==='eng'?'#enChart':TAB==='she'?null:'#chart';
   if(id){if(TAB==='ativ'){const v=TAB;TAB='painel';try{renderPainel()}finally{TAB=v}}
     const svg=$(id);if(!svg||!svg.querySelector('*'))return [];
@@ -1579,7 +1636,7 @@ $('#sheSair').onclick=()=>{try{sessionStorage.removeItem('gp_she_ok')}catch(_){}
 $('#modoTag').onclick=()=>{if(modoEdicao()){if(confirm('Sair do modo edição e voltar para visualização?')){try{sessionStorage.removeItem('gp2627_ok');sessionStorage.setItem('gp_modo','ver')}catch(_){}aplicarModo()}}else telaModo()};
 // no modo visualização, tudo que altera dados fica travado (pede a senha)
 (function(){
-  const TRAVA=['.row input','.row select','.row button','.row label','.row .lnk','#tabAcel input','#tabAcel button','#tabEng input','#tabEng button',
+  const TRAVA=['.row input','.row select','.row button','.row label','.row .lnk','#tabAcel input','#tabAcel button','#tabEng input','#tabEng button','#ceFormPanel input','#ceFormPanel select','#ceFormPanel button','#ceList select','#ceList button',
     '#tabShe input','#tabShe select','#tabShe textarea','#tabShe button','#tabCfg input','#tabCfg button','#tabCfg select'].join(',');
   const LIVRE='#sheBusca,#sheFSt,#sheFTipo,[data-shezoom],#sheLogin,#sheSair';
   function travar(e){const el=e.target.closest&&e.target.closest(TRAVA);if(!el||el.closest(LIVRE))return;
@@ -1694,6 +1751,114 @@ window.__engApply=(list,full)=>{
 };
 window.__engReady=()=>{if(!enReady){enReady=true;enStatus('conectado · tempo real','#5bb947');enSync();try{if(senhaOk()&&!localStorage.getItem('rv_import_v1'))rvImport()}catch(e){}}};
 window.__engStatus=enStatus;
+
+/* ===================== Conserto externo =====================
+   Lista própria (localStorage + coleção "conserto_externo" no Firebase). Não entra na curva da Grande Parada. */
+const CE_KEY='conserto_externo_v1';
+const CE_ST={aguard:['Aguardando envio','#7a8794'],forn:['No fornecedor','#e0a100'],cam:['A caminho (retorno)','#2f80c9'],ret:['Retornou','#3fae4a'],inst:['Instalado','#1f7a3a']};
+let CE=[],cePend=new Map(),ceReady=false,ceEdit=null;
+try{const r=JSON.parse(localStorage.getItem(CE_KEY)||'null');if(r){CE=Array.isArray(r.tasks)?r.tasks:[];cePend=new Map(r.pend||[])}}catch(e){}
+function cePersist(){try{localStorage.setItem(CE_KEY,JSON.stringify({tasks:CE,pend:[...cePend]}))}catch(e){}}
+function ceStatus(m,c){const el=$('#ceStatus');if(el){el.textContent=m?'Nuvem: '+m:'';el.style.color=c||'var(--muted)'}}
+function ceSync(){
+  if(!ceReady)return;
+  for(const [id,op] of [...cePend]){
+    const job=op==='del'?window.__ceDel&&window.__ceDel(id):(()=>{const t=CE.find(x=>x.id===id);return t&&window.__cePut&&window.__cePut(t)})();
+    if(!job){if(op!=='del')cePend.delete(id);continue}
+    job.then(()=>{if(cePend.get(id)===op)cePend.delete(id);cePersist();ceStatus('sincronizado','#5bb947')}).catch(e=>{console.error(e);ceStatus(window.__ceErrMsg?window.__ceErrMsg(e):'erro ao enviar','#d64545')});
+  }
+}
+function ceChange(id,op){cePend.set(id,op||'put');cePersist();ceSync();if(TAB==='ext')renderCe();if(TAB==='painel')renderCeResumo()}
+window.__ceApply=(list,full)=>{
+  if(full){const m=new Map(list.map(t=>[t.id,t]));
+    for(const [id,op] of cePend){if(op==='del')m.delete(id);else{const t=CE.find(x=>x.id===id);if(t)m.set(id,t)}}
+    CE=[...m.values()]}
+  else for(const c of list){if(cePend.has(c.id))continue;const i=CE.findIndex(t=>t.id===c.id);
+    if(c.removed){if(i>=0)CE.splice(i,1)}else if(i>=0)CE[i]=c.data;else CE.push(c.data)}
+  cePersist();if(TAB==='ext')renderCe();if(TAB==='painel')renderCeResumo();
+};
+window.__ceReady=()=>{if(!ceReady){ceReady=true;ceStatus('conectado · tempo real','#5bb947');ceSync()}};
+window.__ceStatus=ceStatus;
+const ceAberto=c=>c.status!=='ret'&&c.status!=='inst';
+const ceLate=c=>ceAberto(c)&&c.status!=='aguard'&&c.prev&&c.prev<todayKey();
+function ceFimParada(){let f='';for(const t of DB.tasks){if(t.semData||tipoCls(t.tipo)==='and')continue;const x=t.fim||t.ini;if(x>f)f=x}return f}
+function ceLimite(c){const a=c.ativ&&DB.tasks.find(t=>norm(t.name)===norm(c.ativ));return a?{d:a.fim||a.ini,o:'fim da atividade'}:{d:ceFimParada(),o:'fim da parada'}}
+const ceRisco=c=>{if(!ceAberto(c)||!c.prev)return false;const L=ceLimite(c);return L.d&&c.prev>L.d};
+const diasEntre=(a,b)=>Math.round((dayMs(b)-dayMs(a))/86400000);
+function ceOrd(a,b){return (ceAberto(b)-ceAberto(a))||(ceLate(b)-ceLate(a))||(ceRisco(b)-ceRisco(a))||String(a.prev||'9').localeCompare(String(b.prev||'9'))}
+function ceCalc(){const hj=todayKey(),em7=keyOf(dayMs(hj)+7*86400000);
+  return {total:CE.length,fora:CE.filter(c=>c.status==='forn'||c.status==='cam').length,aguard:CE.filter(c=>c.status==='aguard').length,late:CE.filter(ceLate).length,
+    sem:CE.filter(c=>ceAberto(c)&&c.status!=='aguard'&&c.prev>=hj&&c.prev<=em7).length,risco:CE.filter(ceRisco).length,fim:CE.filter(c=>!ceAberto(c)).length}}
+function ceRowHtml(c,edit){const st=CE_ST[c.status]||CE_ST.forn,hj=todayKey(),L=ceLimite(c);
+  const fora=c.saida&&c.status!=='aguard'?diasEntre(c.saida,ceAberto(c)?hj:(c.ret||hj)):null,falta=c.prev&&ceAberto(c)?diasEntre(hj,c.prev):null;
+  const al=[ceLate(c)?`⏰ retorno atrasado ${-falta} dia(s)`:'',ceRisco(c)?`⚠️ volta depois do ${L.o} (${fmtDate(L.d)})`:''].filter(Boolean).join(' · ');
+  const sel=edit?`<select data-cest="${c.id}" aria-label="Status">${Object.entries(CE_ST).map(([k,v])=>`<option value="${k}"${k===c.status?' selected':''}>${v[0]}</option>`).join('')}</select>`:`<span class="stp" style="background:${st[1]}">${st[0]}</span>`;
+  return `<div class="ceRow"><div><div class="nm">${esc(c.item)}${c.equip?` <span class="muted" style="font-weight:400">· ${esc(c.equip)}</span>`:''}</div>
+      <div class="mu">${c.area?esc(c.area)+' · ':''}${c.serv?esc(c.serv):'—'}${c.ativ?` · 🔗 ${esc(c.ativ)}`:''}${c.obs?` · 📝 ${esc(c.obs)}`:''}</div>${al?`<div class="al">${al}</div>`:''}</div>
+    <div class="dt">🏭 <b>${esc(c.forn||'—')}</b>${c.resp?`<div class="mu">👤 ${esc(c.resp)}</div>`:''}${c.doc?`<div class="mu">📄 ${esc(c.doc)}</div>`:''}</div>
+    <div class="dt">Saída ${c.saida?fmtDate(c.saida):'—'}<br>Prev. ${c.prev?fmtDate(c.prev):'—'}${c.ret?`<br>Voltou ${fmtDate(c.ret)}`:''}</div>
+    <div class="dt">${sel}<div class="mu">${fora!=null?`${fora} dia(s) fora`:''}${falta!=null&&c.status!=='aguard'?(falta>=0?` · volta em ${falta} dia(s)`:''):''}</div></div>
+    <span>${edit?`<button class="acBtn" type="button" data-ceedit="${c.id}" title="Editar">✏️</button><button class="acBtn" type="button" data-cedel="${c.id}" title="Excluir">🗑️</button>`:''}</span></div>`}
+function ceCardsHtml(A){return `
+  <div class="card"><b>${A.fora}</b><span>Fora da planta (no fornecedor / a caminho)</span></div>
+  <div class="card"><b style="color:${A.late?'var(--red)':'var(--dsm-green)'}">${A.late}</b><span>Retorno atrasado</span></div>
+  <div class="card"><b style="color:${A.risco?'var(--red)':'var(--dsm-green)'}">${A.risco}</b><span>Em risco p/ a parada (volta depois do fim)</span></div>
+  <div class="card"><b>${A.sem}</b><span>Retornam nos próximos 7 dias</span></div>
+  <div class="card"><b>${A.aguard}</b><span>Aguardando envio</span></div>
+  <div class="card"><b style="color:var(--dsm-green)">${A.fim}</b><span>Retornaram / instalados</span></div>`}
+function renderCe(){
+  $('#ceCards').innerHTML=ceCardsHtml(ceCalc());
+  $('#ceSt').innerHTML||($('#ceSt').innerHTML=Object.entries(CE_ST).map(([k,v])=>`<option value="${k}"${k==='forn'?' selected':''}>${v[0]}</option>`).join(''));
+  $('#ceFornList').innerHTML=uniq(CE.map(c=>c.forn)).map(f=>`<option value="${esc(f)}">`).join('');
+  if(!$('#ceAtivList').childElementCount)$('#ceAtivList').innerHTML=uniq(DB.tasks.map(t=>t.name)).map(n=>`<option value="${esc(n)}">`).join('');
+  const f=$('#ceFSt').value,q=norm($('#ceBusca').value||'');
+  const L=CE.filter(c=>f==='pend'?ceAberto(c):f==='late'?ceLate(c):f==='risco'?ceRisco(c):f==='fim'?!ceAberto(c):true)
+    .filter(c=>!q||norm([c.item,c.equip,c.forn,c.serv,c.area,c.ativ,c.doc,c.resp].join(' ')).includes(q)).sort(ceOrd);
+  const ed=senhaOk()||modoEdicao();
+  $('#ceList').innerHTML=L.length?L.map(c=>ceRowHtml(c,ed)).join(''):`<div class="muted">${CE.length?'Nenhum item neste filtro.':'Nenhum item registrado ainda. Use o formulário acima.'}</div>`;
+}
+function renderCeResumo(){const el=$('#ceTab');if(!el)return;
+  const A=ceCalc(),L=CE.slice().sort(ceOrd);
+  $('#ceTabSub').innerHTML=CE.length?`<b>${A.fora}</b> fora da planta · <b style="color:${A.late?'var(--red)':'inherit'}">${A.late}</b> retorno atrasado · <b style="color:${A.risco?'var(--red)':'inherit'}">${A.risco}</b> em risco p/ a parada · <b>${A.aguard}</b> aguardando envio`:'Itens fora da planta · para incluir, clique em 🚚 na atividade (aba Atividades).';
+  el.innerHTML=L.length?`<tr><th>Atividade / item</th><th>Status</th><th>Fornecedor</th><th>Serviço</th><th>Ida</th><th>Retorno</th></tr>`+L.map(c=>{const st=CE_ST[c.status]||CE_ST.forn,lt=ceLate(c),rk=ceRisco(c);
+    return `<tr><td><b title="${esc(c.item)}">${esc(c.item)}</b>${c.equip?`<div class="mu">${esc(c.equip)}</div>`:''}${lt||rk?`<div class="al">${lt?'⏰ atrasado':''}${lt&&rk?' · ':''}${rk?'⚠️ risco p/ parada':''}</div>`:''}</td>
+      <td><span class="stp" style="background:${st[1]}">${st[0]}</span></td><td>${esc(c.forn||'—')}</td><td>${esc(c.serv||'—')}</td><td>${c.saida?fmtDate(c.saida):'—'}</td>
+      <td${lt?' class="al"':''}>${c.ret?`✅ ${fmtDate(c.ret)}`:c.prev?`prev. ${fmtDate(c.prev)}`:'—'}</td></tr>`}).join(''):'<tr><td class="muted">Nenhum item em conserto externo.</td></tr>';
+}
+$('#ceVer').onclick=()=>setTab('ext');
+function ceTagAtv(t){if(!CE.length)return '';const L=CE.filter(c=>ceAberto(c)&&c.ativ&&norm(c.ativ)===norm(t.name));if(!L.length)return '';
+  const lt=L.some(ceLate),c=L[0];return `<span class="tag ceTag${lt?' late':''}" title="${esc(L.map(x=>x.item+' — '+x.forn).join(' | '))}">🚚 ${L.length>1?L.length+' itens em':''} conserto · ${esc(c.forn)}${c.prev?' · volta '+fmtDate(c.prev):''}</span>`}
+function ceDaAtividade(id){const t=DB.tasks.find(x=>x.id===id);if(!t)return;
+  setTab('ext');ceLimpa();
+  $('#ceItem').value=t.name;$('#ceEquip').value=t.equip||'';$('#ceArea').value=t.area||'';$('#ceAtiv').value=t.name;$('#ceResp').value=t.lider||'';
+  $('#ceSaida').value=todayKey();$('#ceSt').value='forn';
+  $('#ceFormT').textContent='Registrar item enviado para conserto — atividade da parada';
+  setTimeout(()=>{$('#ceFormPanel').scrollIntoView({behavior:'smooth',block:'start'});$('#ceForn').focus()},60)}
+function ceLimpa(){ceEdit=null;['ceItem','ceEquip','ceArea','ceForn','ceServ','ceSaida','cePrev','ceRet','ceAtiv','ceResp','ceDoc','ceObs'].forEach(k=>$('#'+k).value='');$('#ceSt').value='forn';
+  $('#ceAdd').textContent='Registrar';$('#ceFormT').textContent='Registrar item enviado para conserto';$('#ceCancel').hidden=true}
+$('#ceAdd').onclick=()=>{
+  const v=k=>clean($('#'+k).value);const o={item:v('ceItem'),equip:v('ceEquip').toUpperCase(),area:v('ceArea').toUpperCase(),forn:v('ceForn').toUpperCase(),serv:v('ceServ'),
+    saida:$('#ceSaida').value,prev:$('#cePrev').value,ret:$('#ceRet').value,status:$('#ceSt').value||'forn',ativ:v('ceAtiv'),resp:v('ceResp').toUpperCase(),doc:v('ceDoc'),obs:v('ceObs')};
+  if(!o.item||!o.forn||!o.saida||!o.prev){alert('Preencha item, fornecedor, saída e previsão de retorno.');return}
+  if(o.prev<o.saida){alert('A previsão de retorno não pode ser antes da saída.');return}
+  if(o.ret&&ceAberto(o))o.status='ret';
+  const now=Date.now(),by=localStorage.getItem(WHO_KEY)||'';
+  if(ceEdit){const c=CE.find(x=>x.id===ceEdit);if(c){Object.assign(c,o,{upd:now,updBy:by});ceChange(c.id)}}
+  else{const id='ce'+now.toString(36)+Math.random().toString(36).slice(2,6);CE.push({id,...o,upd:now,updBy:by,criado:now});ceChange(id)}
+  ceLimpa();renderCe();
+};
+$('#ceCancel').onclick=ceLimpa;
+$('#ceFSt').onchange=renderCe;$('#ceBusca').oninput=renderCe;
+$('#ceList').addEventListener('change',e=>{const s=e.target.closest('[data-cest]');if(!s)return;const c=CE.find(x=>x.id===s.dataset.cest);if(!c)return;
+  c.status=s.value;if((c.status==='ret'||c.status==='inst')&&!c.ret)c.ret=todayKey();if(ceAberto(c))c.ret='';c.upd=Date.now();c.updBy=localStorage.getItem(WHO_KEY)||'';ceChange(c.id)});
+$('#ceList').addEventListener('click',e=>{
+  const ed=e.target.closest('[data-ceedit]');if(ed){const c=CE.find(x=>x.id===ed.dataset.ceedit);if(!c)return;ceEdit=c.id;
+    const m={ceItem:'item',ceEquip:'equip',ceArea:'area',ceForn:'forn',ceServ:'serv',ceSaida:'saida',cePrev:'prev',ceRet:'ret',ceSt:'status',ceAtiv:'ativ',ceResp:'resp',ceDoc:'doc',ceObs:'obs'};
+    for(const [k,f] of Object.entries(m))$('#'+k).value=c[f]||'';
+    $('#ceAdd').textContent='Salvar alteração';$('#ceFormT').textContent='Editar item';$('#ceCancel').hidden=false;$('#ceFormPanel').scrollIntoView({behavior:'smooth',block:'start'});return}
+  const dl=e.target.closest('[data-cedel]');if(dl){const c=CE.find(x=>x.id===dl.dataset.cedel);if(!c)return;
+    if(!confirm(`Excluir "${c.item}" do conserto externo?`))return;CE=CE.filter(x=>x.id!==c.id);if(ceEdit===c.id)ceLimpa();ceChange(c.id,'del')}
+});
 const isRV=t=>t&&t.proj==='REVAMP';
 const avgPct=a=>a.length?a.reduce((s,t)=>s+(+t.pct||0),0)/a.length:0;
 const rvOpen=new Set();
@@ -1854,7 +2019,7 @@ let _seedMap=null;
 function seedMap(){
   if(_seedMap)return _seedMap;
   const byKey=new Map(),byBase=new Map();
-  try{for(const r of lerTabs(JSON.parse($('#seed').textContent)).rows){const n=newTask(r),v={ini:n.ini,fim:n.fim,semData:!!r.semData};
+  try{for(const r of lerTabs(JSON.parse($('#seed').textContent)).rows){const n=newTask(r),v={ini:n.ini,fim:n.fim,semData:!!n.semData};
     byKey.set(r.key,v);const b=r.key.split('#')[0];byBase.set(b,byBase.has(b)?null:v)}}catch(e){console.error(e)}
   return _seedMap={byKey,byBase};
 }
@@ -2197,6 +2362,21 @@ try{
     const ch = snap.docChanges().map(c => ({id:c.doc.id, removed:c.type==='removed', data:{...strip(c.doc.data()), id:c.doc.id}}));
     if (ch.length) window.__engApply(ch, false);
   }, err => { console.error(err); window.__engStatus && window.__engStatus(window.__engErrMsg(err), '#d64545'); });
+
+  // Conserto externo: coleção própria
+  const COLC = 'conserto_externo';
+  let readyC = false;
+  window.__ceErrMsg = e => { const c=(e&&e.code)||''; return c.includes('permission-denied') ? 'permissão negada — libere a coleção "'+COLC+'" nas regras do Firestore' : errMsg(e); };
+  window.__cePut = t => setDoc(doc(db, COLC, t.id), {...t, _syncAt: serverTimestamp()});
+  window.__ceDel = id => deleteDoc(doc(db, COLC, id));
+  window.__ceStatus && window.__ceStatus('conectando...');
+  onSnapshot(collection(db, COLC), snap => {
+    if (snap.metadata.hasPendingWrites) return;
+    if (!readyC && snap.metadata.fromCache) return;
+    if (!readyC) { readyC = true; window.__ceApply(snap.docs.map(d=>({...strip(d.data()), id:d.id})), true); window.__ceReady(); return; }
+    const ch = snap.docChanges().map(c => ({id:c.doc.id, removed:c.type==='removed', data:{...strip(c.doc.data()), id:c.doc.id}}));
+    if (ch.length) window.__ceApply(ch, false);
+  }, err => { console.error(err); window.__ceStatus && window.__ceStatus(window.__ceErrMsg(err), '#d64545'); });
 
   // Ocorrências SHE: coleção própria
   const COLS = 'ocorrencias_she';
