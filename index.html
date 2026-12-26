@@ -179,6 +179,13 @@ details.det div{white-space:pre-wrap;margin-top:4px;color:var(--muted)}
 .acForm{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,.9fr) auto auto;gap:8px;align-items:end}
 .acRow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(120px,190px) 44px auto;gap:10px;align-items:center;padding:9px 4px;border-top:1px solid var(--border)}
 .acRow:first-child{border-top:none}
+.acSubWrap{padding:0 4px 8px 18px}
+.acTog{font-size:12px;color:var(--muted);cursor:pointer;user-select:none}.acTog:hover{color:var(--brand)}
+.acSubs{margin-top:6px;border-left:2px solid var(--border);padding-left:10px}
+.acSub{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,170px) 44px auto;gap:8px;align-items:center;padding:4px 0}
+.acSub .snm{font-size:12px}.acSub .pc{font-size:12px;font-weight:700;text-align:right}
+.acSubAdd{display:flex;gap:6px;margin-top:4px}.acSubAdd input{flex:1;font-size:12px}
+body.modo-ver .acSubAdd,body.modo-ver [data-acsubdel]{display:none!important}
 .ceH{margin:4px 0 10px;font-size:18px}
 .acForm.ceForm{grid-template-columns:repeat(4,minmax(0,1fr))}.acForm.ceForm .w{grid-column:span 2}
 @media(max-width:800px){.acForm.ceForm{grid-template-columns:1fr 1fr}.acForm.ceForm .w{grid-column:1/-1}}
@@ -751,7 +758,8 @@ function withKeys(rows){
     return {...r,key,id:hashId(key)};
   });
 }
-const ITI_INI='2026-12-21',ITI_FIM='2027-01-09'; // janela geral do NR-13 (fornecedor ITI)
+const ITI_INI='2026-12-21',ITI_FIM='2027-01-08'; // janela geral do NR-13 (fornecedor ITI)
+const ITI_FOLGAS=new Set(['2026-12-24','2026-12-25','2026-12-31','2027-01-01']); // dias sem trabalho do ITI (não contam na meta)
 function newTask(r){if(isITI({forn:r.forn}))r={...r,ini:ITI_INI,fim:ITI_FIM,semData:false};r={...r,ini:r.ini>FIM_INV?FIM_INV:r.ini,fim:((r.fim||r.ini)>FIM_INV?FIM_INV:(r.fim||r.ini))};return {id:r.id,key:r.key,item:r.item??'',forn:r.forn||'',pedido:r.pedido||'',tipo:r.tipo||'',lider:unifLider(r.lider),turno:r.turno||'',ptw:r.ptw||'',ordem:r.ordem||'',plano:r.plano||'',area:clean(r.area),equip:r.equip||'',name:r.name,det:r.det||'',hh:+r.hh||0,qnt:r.qnt||'',exec:r.exec||'',rec:r.rec||'',ini:r.ini,fim:r.fim||r.ini,pct:0,hist:[],upd:null,updBy:'',obs:'',acao:'',foto:null,manual:!!r.manual,semData:!!r.semData,foraEscopo:!!r.foraEscopo}}
 
 let DB={tasks:[]};
@@ -886,6 +894,10 @@ $('#clearF').onclick=()=>{F.lider=F.dia=F.area=F.tipo=F.turno='';fillFilters();r
 // não "comprime" a atividade dentro dos dias escolhidos (senão uma atividade longa viraria 100% no fim do filtro).
 function segs(t){
   const a=dayMs(t.ini),b=dayMs(t.fim||t.ini)+864e5;
+  if(isITI(t)){ // NR-13: pula os dias de folga do ITI → % diária = 100 ÷ dias trabalhados
+    const out=[];for(let d=a;d<b;d+=864e5){if(ITI_FOLGAS.has(keyOf(d)))continue;const L=out[out.length-1];if(L&&L[1]===d)L[1]=d+864e5;else out.push([d,d+864e5])}
+    if(out.length)return out;
+  }
   return [[a,b]];
 }
 function win(t){const s=segs(t);return s.length?[s[0][0],s[s.length-1][1]]:[dayMs(t.ini),dayMs(t.ini)+864e5]}
@@ -1118,7 +1130,7 @@ function rowHtml(t){
         <div class="meta">
           ${t.tipo?`<span class="tp tp-${tipoCls(t.tipo)}">${esc(t.tipo)}</span>`:''}${t.manual?'<span class="stp adic">Adicional</span>':''}<span class="stp" style="background:${s.cor}">${s.txt}</span>
           <span class="tag lider">${esc(t.lider||'sem líder')}</span>
-          ${ceTagAtv(t)}<span class="tag">📅 ${datas}</span>${t.foraEscopo?'<span class="tag foraesc" title="Andaime fora do escopo base">fora do escopo base</span>':''}${t.semData?'<span class="tag semdata" title="Sem data na planilha: não entra na curva nem nos dias até ganhar uma data">data a definir</span>':''}
+          ${ceTagAtv(t)}<span class="tag">📅 ${datas}</span>${t.semData?'':`<span class="tag" title="Duração da atividade">⏳ ${durTxt(t)}</span>`}${t.foraEscopo?'<span class="tag foraesc" title="Andaime fora do escopo base">fora do escopo base</span>':''}${t.semData?'<span class="tag semdata" title="Sem data na planilha: não entra na curva nem nos dias até ganhar uma data">data a definir</span>':''}
           ${t.area?`<span class="tag">${esc(t.area)}</span>`:''}${t.equip?`<span class="tag">${esc(t.equip)}</span>`:''}
           ${t.ordem?`<span class="tag">Ordem ${esc(t.ordem)}</span>`:''}
           <select class="tsel tn-${turnoDe(t)}" data-turnosel="${id}" title="Turno da atividade${t.turnoOrig||t.turno?' (planilha: '+esc(t.turnoOrig||t.turno)+')':''}">${['1','2','0'].map(k=>`<option value="${k}" ${turnoDe(t)===k?'selected':''}>${k==='1'?'☀️ 1º turno':k==='2'?'🌙 2º turno':'Turno a definir'}</option>`).join('')}</select>${(+t.hh>0)?`<span class="tag">${esc(t.hh)} HH</span>`:`<span class="tag semhh" title="Preencha o HH em ✏️ Alterar">⏱ faltando HH</span>`}
@@ -1373,7 +1385,7 @@ function renderRest(){const x=excluidasDaPlanilha();$('#restBtn').hidden=!x.leng
 $('#restBtn').onclick=()=>{const x=excluidasDaPlanilha();if(!x.length)return;
   if(!confirm(`Trazer de volta ${x.length} atividade(s) da planilha que foram excluídas?`))return;
   for(const r of x){EXCLUIDAS.delete(r.key);const tid=TOMB.get(r.key);if(tid&&window.__fbDelete)window.__fbDelete(tid);TOMB.delete(r.key)}
-  DB.exc=[...EXCLUIDAS];const ids=[...new Set([...syncAndaimes(),...syncTodas(),...syncDatasSeed()])];if(ids.length)save(ids);else persistLocal();
+  DB.exc=[...EXCLUIDAS];const ids=[...new Set([...syncAndaimes(),...syncTodas(),...syncDatasSeed(),...autoITI(),...hhPadraoITI()])];if(ids.length)save(ids);else persistLocal();
   fillFilters();renderAll();alert(`${x.length} atividade(s) restaurada(s).`)};
 $('#foraBtn').onclick=()=>{const f=foraDaPlanilha();if(!f.length)return;
   const cl=f.filter(t=>(t.hist||[]).some(h=>h.by!=='Planilha')).length;
@@ -1700,14 +1712,27 @@ function renderAcel(){
     $('#acSub').textContent=`${tk.length} atividades · ${tk.filter(t=>t.upd).length} com lançamento${lu?` · último lançamento ${fmtDT(lu)}`:''}`;
     $('#acChart').innerHTML=tk.length?chartInner(tk):`<text x="350" y="140" text-anchor="middle" font-size="13" fill="var(--muted)">Adicione atividades para ver a curva</text>`;
     const arr=tk.slice().sort((a,b)=>a.ini.localeCompare(b.ini)||a.name.localeCompare(b.name));
-    $('#acList').innerHTML=arr.length?arr.map(t=>{const s=stAtv(t),d=fmtDay(t.ini)+(t.fim&&t.fim!==t.ini?' → '+fmtDay(t.fim):'');
+    $('#acList').innerHTML=arr.length?arr.map(t=>{const s=stAtv(t),d=fmtDay(t.ini)+(t.fim&&t.fim!==t.ini?' → '+fmtDay(t.fim):''),sb=t.subs||[],op=acOpen.has(t.id);
       return `<div class="acRow"><div><div class="nm">${esc(t.name)}</div><div class="mu">👤 ${esc(t.lider||'—')}${t.area?' · '+esc(t.area):''} · 📅 ${d}${t.upd?` · atualizado ${fmtDT(t.upd)}${t.updBy?' por '+esc(t.updBy):''}`:''}</div></div>
         <span class="stp" style="background:${s.cor}">${s.txt}</span>
-        <input type="range" min="0" max="100" step="5" value="${+t.pct||0}" data-antes="${+t.pct||0}" data-acpct="${t.id}" aria-label="% executado">
+        ${sb.length?`<input type="range" min="0" max="100" value="${+t.pct||0}" disabled title="Calculado pela média das sub-ações" aria-label="% executado (média das sub-ações)">`:`<input type="range" min="0" max="100" step="5" value="${+t.pct||0}" data-antes="${+t.pct||0}" data-acpct="${t.id}" aria-label="% executado">`}
         <span class="pc" id="acpc_${t.id}">${+t.pct||0}%</span>
-        <span><button class="acBtn" type="button" data-acedit="${t.id}" title="Editar">✏️</button><button class="acBtn" type="button" data-acdel="${t.id}" title="Excluir">🗑️</button></span></div>`}).join(''):'<div class="muted">Nenhuma atividade cadastrada ainda. Use o formulário acima.</div>';
+        <span><button class="acBtn" type="button" data-acedit="${t.id}" title="Editar">✏️</button><button class="acBtn" type="button" data-acdel="${t.id}" title="Excluir">🗑️</button></span></div>
+      <div class="acSubWrap"><span class="acTog" role="button" tabindex="0" data-actog="${t.id}">${op?'▾':'▸'} Sub-ações${sb.length?` (${sb.filter(x=>x.pct>=100).length}/${sb.length} concluídas · a % da atividade é a média)`:' — adicionar'}</span>
+        ${op?`<div class="acSubs">${sb.map(x=>`<div class="acSub"><span class="snm">${esc(x.name)}</span>
+            <input type="range" min="0" max="100" step="5" value="${+x.pct||0}" data-acsub="${t.id}|${x.id}" aria-label="% da sub-ação">
+            <span class="pc" id="acsp_${x.id}">${+x.pct||0}%</span><button class="acBtn" type="button" data-acsubdel="${t.id}|${x.id}" title="Excluir sub-ação">🗑️</button></div>`).join('')}
+          <div class="acSubAdd"><input data-acsubnew="${t.id}" placeholder="Nova sub-ação (ex.: comprar material, montar, testar)"><button class="acBtn" type="button" data-acsubadd="${t.id}">➕ Adicionar</button></div></div>`:''}</div>`}).join(''):'<div class="muted">Nenhuma atividade cadastrada ainda. Use o formulário acima.</div>';
   }finally{F.dia=fd}
 }
+const acOpen=new Set();
+function acRecalc(t){const sb=t.subs||[];if(!sb.length)return;const p=Math.round(sb.reduce((a,x)=>a+(+x.pct||0),0)/sb.length);
+  if(p!==(+t.pct||0)){const now=Date.now(),by=localStorage.getItem(WHO_KEY)||'';t.pct=p;t.hist=[...(t.hist||[]),{t:now,p,by}];t.upd=now;t.updBy=by}}
+function acSubAdd(tid){const t=ACEL.find(x=>x.id===tid),inp=document.querySelector(`[data-acsubnew="${tid}"]`);if(!t||!inp)return;
+  const name=clean(inp.value);if(!name){inp.focus();return}
+  if(!(t.subs||[]).length&&(+t.pct||0)>0&&!confirm(`A atividade está em ${t.pct}%. Com sub-ações, a % dela passa a ser a média das sub-ações. Continuar?`))return;
+  t.subs=[...(t.subs||[]),{id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,pct:0}];acRecalc(t);acOpen.add(tid);acChange(t.id);
+  setTimeout(()=>{const n=document.querySelector(`[data-acsubnew="${tid}"]`);if(n)n.focus()},30)}
 function acLimpaForm(){acEdit=null;['acName','acLider','acArea','acIni','acFim'].forEach(k=>$('#'+k).value='');$('#acAdd').textContent='Adicionar';$('#acFormT').textContent='Adicionar atividade';$('#acCancel').hidden=true}
 $('#acAdd').onclick=()=>{
   const name=clean($('#acName').value),lider=clean($('#acLider').value).toUpperCase(),area=clean($('#acArea').value).toUpperCase(),ini=$('#acIni').value;let fim=$('#acFim').value||ini;
@@ -1719,11 +1744,21 @@ $('#acAdd').onclick=()=>{
   acLimpaForm();renderAcel();
 };
 $('#acCancel').onclick=acLimpaForm;
-$('#acList').addEventListener('input',e=>{const r=e.target.closest('[data-acpct]');if(r)$('#acpc_'+r.dataset.acpct).textContent=r.value+'%'});
+$('#acList').addEventListener('input',e=>{const r=e.target.closest('[data-acpct]');if(r)$('#acpc_'+r.dataset.acpct).textContent=r.value+'%';
+  const sr=e.target.closest('[data-acsub]');if(sr){const [,sid]=sr.dataset.acsub.split('|');const l=$('#acsp_'+sid);if(l)l.textContent=sr.value+'%'}});
+$('#acList').addEventListener('change',e=>{const sr=e.target.closest('[data-acsub]');if(!sr)return;const [tid,sid]=sr.dataset.acsub.split('|');
+  const t=ACEL.find(x=>x.id===tid),x=t&&(t.subs||[]).find(y=>y.id===sid);if(!x)return;const antes=+t.pct||0;x.pct=clamp(+sr.value||0,0,100);acRecalc(t);acChange(t.id);
+  if((+t.pct||0)>=100&&antes<100&&typeof confete==='function'){const r=sr.getBoundingClientRect();confete(r.right,r.top,90)}});
+$('#acList').addEventListener('keydown',e=>{const n=e.target.closest('[data-acsubnew]');if(n&&e.key==='Enter'){e.preventDefault();acSubAdd(n.dataset.acsubnew)}
+  const tg=e.target.closest('[data-actog]');if(tg&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tg.click()}});
 $('#acList').addEventListener('change',e=>{const r=e.target.closest('[data-acpct]');if(!r)return;const t=ACEL.find(x=>x.id===r.dataset.acpct);if(!t)return;
   const p=clamp(+r.value||0,0,100),now=Date.now(),by=localStorage.getItem(WHO_KEY)||'';
   t.pct=p;t.hist=[...(t.hist||[]),{t:now,p,by}];t.upd=now;t.updBy=by;acChange(t.id)});
 $('#acList').addEventListener('click',e=>{
+  const tg=e.target.closest('[data-actog]');if(tg){const id=tg.dataset.actog;acOpen.has(id)?acOpen.delete(id):acOpen.add(id);renderAcel();return}
+  const sa=e.target.closest('[data-acsubadd]');if(sa){acSubAdd(sa.dataset.acsubadd);return}
+  const sd=e.target.closest('[data-acsubdel]');if(sd){const [tid,sid]=sd.dataset.acsubdel.split('|');const t=ACEL.find(x=>x.id===tid);if(!t)return;const x=(t.subs||[]).find(y=>y.id===sid);
+    if(!x||!confirm(`Excluir a sub-ação "${x.name}"?`))return;t.subs=t.subs.filter(y=>y.id!==sid);acRecalc(t);acChange(t.id);return}
   const ed=e.target.closest('[data-acedit]');if(ed){const t=ACEL.find(x=>x.id===ed.dataset.acedit);if(!t)return;acEdit=t.id;
     $('#acName').value=t.name;$('#acLider').value=t.lider||'';$('#acArea').value=t.area||'';$('#acIni').value=t.ini;$('#acFim').value=t.fim||'';
     $('#acAdd').textContent='Salvar alteração';$('#acFormT').textContent='Editar atividade';$('#acCancel').hidden=false;$('#acName').focus();return}
@@ -2087,6 +2122,32 @@ function syncTodas(){
   if(apagar.size){DB.tasks=DB.tasks.filter(t=>!apagar.has(t.id));for(const id of apagar){dirty.delete(id);if(window.__fbDelete)window.__fbDelete(id)}}
   return ids.filter(id=>!apagar.has(id));
 }
+// NR-13 (ITI): avanço automático de 6,67% por dia trabalhado já concluído (100 ÷ 15 dias). O % lançado nunca fica abaixo do automático;
+// quando a válvula termina, o líder lança 100% normalmente.
+const ITI_AUTO=true,ITI_AUTO_BY='Automático NR-13 (6,67%/dia)';
+function autoITI(){
+  if(!ITI_AUTO)return [];
+  // conta só os dias de trabalho já fechados (até ontem 23h59): hoje 3 dias → amanhã 4
+  const T=endOf(keyOf(dayMs(todayKey())-864e5)),now=Date.now(),ids=[];
+  for(const t of DB.tasks){
+    if(t.semData||!isITI(t))continue;
+    const a=Math.min(100,Math.round(frac(t,T)*100));
+    // corrige valor que foi o próprio automático que colocou acima do devido (versão anterior contava o dia de hoje)
+    if(t.updBy===ITI_AUTO_BY&&(+t.pct||0)>a){t.hist=t.hist||[];t.hist.push({t:now,p:a,by:ITI_AUTO_BY});t.pct=a;t.upd=now;ids.push(t.id);continue}
+    if(a>(+t.pct||0)){t.hist=t.hist||[];t.hist.push({t:now,p:a,by:ITI_AUTO_BY});t.pct=a;t.upd=now;t.updBy=ITI_AUTO_BY;ids.push(t.id)}
+  }
+  return ids;
+}
+// HH padrão do NR-13 (ITI) para quem está sem HH: manômetro/PI = 2 h · PSV = 3 h · TQ/TP = 4 h
+function hhPadraoITIde(t){const U=x=>norm(x||'').toUpperCase(),e=U(t.equip).replace(/\s+/g,''),n=' '+U((t.name||'')+' '+(t.equip||'')).replace(/[^A-Z0-9]+/g,' ')+' ';
+  if(/^PSV/.test(e)||/ PSV|VALVULA DE SEGURANCA|VALVULA DE ALIVIO/.test(n))return 3;
+  if(/^PI[-\d]/.test(e)||/MANOMETRO| PI \d/.test(n))return 2;
+  if(/^T[QP][-\d]/.test(e)||/ T[QP] ?\d| T[QP] /.test(n))return 4;
+  return 0}
+function hhPadraoITI(){const ids=[];for(const t of DB.tasks){if(!isITI(t)||+t.hh>0)continue;const h=hhPadraoITIde(t);if(h){t.hh=h;ids.push(t.id)}}return ids}
+function durDias(t){let n=0;for(const [a,b] of segs(t))n+=Math.round((b-a)/864e5);return n}
+function durTxt(t){const n=durDias(t),cal=Math.round((dayMs(t.fim||t.ini)-dayMs(t.ini))/864e5)+1;
+  return `${n} dia${n>1?'s':''}${n!==cal?' de trabalho':''}`}
 function syncDatasSeed(){
   const {byKey,byBase}=seedMap(),ids=[];
   for(const t of DB.tasks){if(t.manual||t.edited||!t.key)continue;
@@ -2099,6 +2160,7 @@ function syncDatasSeed(){
 window.__invGet=()=>DB;
 window.__invDirty=()=>{const a=[...dirty];dirty.clear();return a};
 window.__invRequeue=ids=>ids.forEach(i=>dirty.add(i));
+setInterval(()=>{try{const ids=autoITI();if(ids.length){save(ids);renderAll()}}catch(e){console.error(e)}},15*60e3);
 window.__invApply=(changes,full)=>{
   if(full){const loc=new Map(DB.tasks.map(t=>[t.id,t]));
     for(const c of changes)if(!c.removed&&c.data&&c.data.excluida&&c.data.key){EXCLUIDAS.add(c.data.key);TOMB.set(c.data.key,c.id)}
@@ -2113,7 +2175,7 @@ window.__invApply=(changes,full)=>{
     else if(i>=0)DB.tasks[i]=c.data;else DB.tasks.push(c.data);
   }
   DB.exc=[...EXCLUIDAS];tirarExcluidas();
-  const mud=[...new Set([...syncAndaimes(),...syncTodas(),...syncDatasSeed(),...limitarDatas()])];if(mud.length)save(mud);else persistLocal();
+  const mud=[...new Set([...syncAndaimes(),...syncTodas(),...syncDatasSeed(),...limitarDatas(),...autoITI(),...hhPadraoITI()])];if(mud.length)save(mud);else persistLocal();
   fillFilters();renderAll();
 };
 tirarExcluidas();
