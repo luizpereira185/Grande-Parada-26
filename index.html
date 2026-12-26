@@ -2183,7 +2183,9 @@ window.__invApply=(changes,full)=>{
     else if(i>=0)DB.tasks[i]=c.data;else DB.tasks.push(c.data);
   }
   DB.exc=[...EXCLUIDAS];tirarExcluidas();
-  const mud=[...new Set([...syncAndaimes(),...syncTodas(),...syncDatasSeed(),...limitarDatas(),...autoITI(),...hhPadraoITI()])];if(mud.length)save(mud);else persistLocal();
+  const mud=[...new Set([...syncAndaimes(),...syncTodas(),...syncDatasSeed(),...limitarDatas(),...autoITI(),...hhPadraoITI()])];
+  // ajustes automáticos só são gravados por quem está no modo Edição (telas de visualização nunca gravam)
+  if(mud.length&&senhaOk())save(mud);else persistLocal();
   fillFilters();renderAll();
 };
 tirarExcluidas();
@@ -2376,9 +2378,15 @@ function errMsg(err){const c=(err&&err.code)||'',m=(err&&err.message)||'';
 
 let db, ready=false, timer=null;
 const strip = t => { const {_syncAt, ...rest} = t; return rest; };
+// freio de segurança: se esta tela tentar gravar demais em pouco tempo, para de enviar e avisa (evita loop gastando a cota)
+const FREIO={max:1500,janela:10*60e3,hist:[],travado:false};
 async function flush(){
-  if(!ready) return;
+  if(!ready || FREIO.travado) return;
   const ids = window.__invDirty(); if(!ids.length) return;
+  const agora=Date.now();FREIO.hist=FREIO.hist.filter(x=>agora-x.t<FREIO.janela);
+  if(FREIO.hist.reduce((a,x)=>a+x.n,0)+ids.length>FREIO.max){FREIO.travado=true;window.__invRequeue(ids);
+    setStatus('envio pausado: muitas gravações em pouco tempo (proteção da cota). Recarregue a página e, se repetir, avise o planejamento.','#d64545');return}
+  FREIO.hist.push({t:agora,n:ids.length});
   const DB = window.__invGet();
   try{
     setStatus('enviando...', '#e0a100');
