@@ -771,6 +771,9 @@ const TOMB=new Map(); // chave excluída -> id da marca no Firebase
 const EXCLUIDAS=new Set(Array.isArray(DB.exc)?DB.exc:[]); // chaves de atividades excluídas na tela (não voltam com a planilha)
 const DIRTY_KEY='gp2627_pendentes';
 const dirty=new Set((()=>{try{return JSON.parse(localStorage.getItem(DIRTY_KEY)||'[]')}catch(e){return []}})());
+// cópia pequena só das atividades pendentes de envio (não depende do arquivo grande do aparelho)
+const PEND_KEY='gp2627_pendentes_dados';
+try{const pm=JSON.parse(localStorage.getItem(PEND_KEY)||'{}');for(const [id,t] of Object.entries(pm)){if(!dirty.has(id))dirty.add(id);const i=DB.tasks.findIndex(x=>x.id===id);if(i>=0)DB.tasks[i]={...DB.tasks[i],...t};else DB.tasks.push(t)}}catch(e){}
 function tirarExcluidas(){
   for(const t of DB.tasks){const u=unifLider(t.lider);if(u!==t.lider)t.lider=u}
   const fora=DB.tasks.filter(t=>EXCLUIDAS.has(t.key));
@@ -797,8 +800,13 @@ function persistFotosPend(){clearTimeout(_pendT);_pendT=setTimeout(async()=>{
 function persistLocal(){
   persistFotosPend();
   try{localStorage.setItem(DIRTY_KEY,JSON.stringify([...new Set([...dirty,...(typeof inflight!=='undefined'?inflight:[])])]))}catch(e){}
-  try{localStorage.setItem(KEY,JSON.stringify({...DB,tasks:DB.tasks.map(t=>(t.fotos&&t.fotos.length)||t.foto?{...t,fotos:[],foto:null,fotosLocal:1}:t)}))}
-  catch(e){console.error('localStorage',e)}
+  const enx=t=>(t.fotos&&t.fotos.length)||t.foto?{...t,fotos:[],foto:null,fotosLocal:1}:t;
+  try{localStorage.setItem(KEY,JSON.stringify({...DB,tasks:DB.tasks.map(enx)}))}
+  catch(e){console.error('localStorage',e); // se não couber, guarda sem o histórico antigo
+    try{localStorage.setItem(KEY,JSON.stringify({...DB,tasks:DB.tasks.map(t=>{const x=enx(t);return x.hist&&x.hist.length>5?{...x,hist:x.hist.slice(-5)}:x})}))}catch(e2){console.error('localStorage',e2)}}
+  try{const ids=new Set([...dirty,...(typeof inflight!=='undefined'?inflight:[])]),pm={};
+    for(const id of ids){const t=DB.tasks.find(x=>x.id===id);if(t){const x=enx(t);pm[id]={...x,hist:(x.hist||[]).slice(-5)}}}
+    localStorage.setItem(PEND_KEY,JSON.stringify(pm))}catch(e){console.error('pendentes',e)}
 }
 // ao abrir: devolve às atividades as fotos pendentes guardadas no IndexedDB
 (async()=>{try{const d=await _pdb();const m=await new Promise(r=>{const q=d.transaction('kv').objectStore('kv').get('fotos');q.onsuccess=()=>r(q.result||{});q.onerror=()=>r({})});
