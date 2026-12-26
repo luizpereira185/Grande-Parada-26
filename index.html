@@ -769,7 +769,8 @@ if(!DB.tasks.length){
 }
 const TOMB=new Map(); // chave excluída -> id da marca no Firebase
 const EXCLUIDAS=new Set(Array.isArray(DB.exc)?DB.exc:[]); // chaves de atividades excluídas na tela (não voltam com a planilha)
-const dirty=new Set();
+const DIRTY_KEY='gp2627_pendentes';
+const dirty=new Set((()=>{try{return JSON.parse(localStorage.getItem(DIRTY_KEY)||'[]')}catch(e){return []}})());
 function tirarExcluidas(){
   for(const t of DB.tasks){const u=unifLider(t.lider);if(u!==t.lider)t.lider=u}
   const fora=DB.tasks.filter(t=>EXCLUIDAS.has(t.key));
@@ -795,6 +796,7 @@ function persistFotosPend(){clearTimeout(_pendT);_pendT=setTimeout(async()=>{
   try{const d=await _pdb();d.transaction('kv','readwrite').objectStore('kv').put(m,'fotos')}catch(e){console.error(e)}},300)}
 function persistLocal(){
   persistFotosPend();
+  try{localStorage.setItem(DIRTY_KEY,JSON.stringify([...new Set([...dirty,...(typeof inflight!=='undefined'?inflight:[])])]))}catch(e){}
   try{localStorage.setItem(KEY,JSON.stringify({...DB,tasks:DB.tasks.map(t=>(t.fotos&&t.fotos.length)||t.foto?{...t,fotos:[],foto:null,fotosLocal:1}:t)}))}
   catch(e){console.error('localStorage',e)}
 }
@@ -1177,7 +1179,7 @@ function lancar(t,p){
   const last=t.hist[t.hist.length-1];
   // ajustes seguidos (até 3 min, mesma pessoa) contam como um lançamento só
   if(last&&now-last.t<3*60e3&&(last.by||'')===by){last.t=now;last.p=p}else t.hist.push({t:now,p,by});
-  t.pct=p;t.upd=now;t.updBy=by;
+  t.pct=p;t._pctLanc=p;t._auto=false;t.upd=now;t.updBy=by;
   save([t.id]);
 }
 document.addEventListener('input',e=>{
@@ -2125,18 +2127,19 @@ function syncTodas(){
 // NR-13 (ITI): avanço automático de 6,67% por dia trabalhado já concluído (100 ÷ 15 dias). O % lançado nunca fica abaixo do automático;
 // quando a válvula termina, o líder lança 100% normalmente.
 const ITI_AUTO=true,ITI_AUTO_BY='Automático NR-13 (6,67%/dia)';
+// IMPORTANTE: o automático é calculado só na tela (não grava no Firebase) para não gastar a cota de gravações.
+// O valor exibido é o maior entre o % lançado e o automático. Quando o líder lança (ex.: 100%), aí sim grava.
+function autoITIval(t){return Math.min(100,Math.round(frac(t,endOf(keyOf(dayMs(todayKey())-864e5)))*100))}
 function autoITI(){
   if(!ITI_AUTO)return [];
-  // conta só os dias de trabalho já fechados (até ontem 23h59): hoje 3 dias → amanhã 4
-  const T=endOf(keyOf(dayMs(todayKey())-864e5)),now=Date.now(),ids=[];
   for(const t of DB.tasks){
     if(t.semData||!isITI(t))continue;
-    const a=Math.min(100,Math.round(frac(t,T)*100));
-    // corrige valor que foi o próprio automático que colocou acima do devido (versão anterior contava o dia de hoje)
-    if(t.updBy===ITI_AUTO_BY&&(+t.pct||0)>a){t.hist=t.hist||[];t.hist.push({t:now,p:a,by:ITI_AUTO_BY});t.pct=a;t.upd=now;ids.push(t.id);continue}
-    if(a>(+t.pct||0)){t.hist=t.hist||[];t.hist.push({t:now,p:a,by:ITI_AUTO_BY});t.pct=a;t.upd=now;t.updBy=ITI_AUTO_BY;ids.push(t.id)}
+    const a=autoITIval(t);
+    if(t._pctLanc===undefined)t._pctLanc=t.updBy===ITI_AUTO_BY?0:(+t.pct||0); // % realmente lançado por pessoa
+    const ef=Math.max(t._pctLanc,a);
+    t._auto=ef>t._pctLanc;t.pct=ef;
   }
-  return ids;
+  return []; // nunca gera gravação
 }
 // HH padrão do NR-13 (ITI) para quem está sem HH: manômetro/PI = 2 h · PSV = 3 h · TQ/TP = 4 h
 function hhPadraoITIde(t){const U=x=>norm(x||'').toUpperCase(),e=U(t.equip).replace(/\s+/g,''),n=' '+U((t.name||'')+' '+(t.equip||'')).replace(/[^A-Z0-9]+/g,' ')+' ';
@@ -2158,20 +2161,25 @@ function syncDatasSeed(){
 
 /* ponte com o Firebase */
 window.__invGet=()=>DB;
-window.__invDirty=()=>{const a=[...dirty];dirty.clear();return a};
-window.__invRequeue=ids=>ids.forEach(i=>dirty.add(i));
-setInterval(()=>{try{const ids=autoITI();if(ids.length){save(ids);renderAll()}}catch(e){console.error(e)}},15*60e3);
+const inflight=new Set(); // enviados e ainda sem confirmação do Firebase: continuam guardados no aparelho
+window.__invDirty=()=>{const a=[...dirty];dirty.clear();a.forEach(i=>inflight.add(i));return a};
+window.__invDone=ids=>{ids.forEach(i=>inflight.delete(i));persistLocal()};
+window.__invRequeue=ids=>{ids.forEach(i=>{inflight.delete(i);dirty.add(i)});persistLocal()};
+window.__invPersist=()=>persistLocal();
+// lançamentos que não subiram (sem internet ou cota do Firebase esgotada) ficam guardados no aparelho e são reenviados sozinhos
+setInterval(()=>{if(dirty.size&&window.__fbFlush)window.__fbFlush()},5*60e3);
+setInterval(()=>{try{autoITI();renderAll()}catch(e){console.error(e)}},15*60e3);
 window.__invApply=(changes,full)=>{
   if(full){const loc=new Map(DB.tasks.map(t=>[t.id,t]));
     for(const c of changes)if(!c.removed&&c.data&&c.data.excluida&&c.data.key){EXCLUIDAS.add(c.data.key);TOMB.set(c.data.key,c.id)}
     changes=changes.filter(c=>!(c.data&&c.data.excluida));
-    DB.tasks=changes.filter(c=>!c.removed).map(c=>dirty.has(c.id)&&loc.get(c.id)?loc.get(c.id):c.data);
+    DB.tasks=changes.filter(c=>!c.removed).map(c=>(dirty.has(c.id)||inflight.has(c.id))&&loc.get(c.id)?loc.get(c.id):c.data);
     for(const id of dirty)if(!DB.tasks.some(t=>t.id===id)&&loc.get(id))DB.tasks.push(loc.get(id))}
   else for(const c of changes){
     if(c.data&&c.data.excluida){if(!c.removed&&c.data.key){EXCLUIDAS.add(c.data.key);TOMB.set(c.data.key,c.id)}continue}
     const i=DB.tasks.findIndex(t=>t.id===c.id);
     if(c.removed){if(i>=0)DB.tasks.splice(i,1)}
-    else if(dirty.has(c.id)){/* edição local pendente tem prioridade */}
+    else if(dirty.has(c.id)||inflight.has(c.id)){/* edição local pendente tem prioridade */}
     else if(i>=0)DB.tasks[i]=c.data;else DB.tasks.push(c.data);
   }
   DB.exc=[...EXCLUIDAS];tirarExcluidas();
@@ -2180,6 +2188,7 @@ window.__invApply=(changes,full)=>{
 };
 tirarExcluidas();
 {const mud=limitarDatas();if(mud.length)save(mud)}
+autoITI();
 fillFilters();renderAll();
 </script>
 
@@ -2332,6 +2341,7 @@ document.getElementById('acList').addEventListener('change',e=>{const el=e.targe
 </script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+const APP_VER = 20; // versão do app: as regras do Firestore podem bloquear gravações de versões antigas
 import { initializeFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -2358,7 +2368,8 @@ statusEl.title = 'Clique para reenviar os dados agora';
 document.querySelector('#subInfo').appendChild(statusEl);
 const setStatus = (m, c='var(--muted)') => { statusEl.textContent = ' · Nuvem: ' + m; statusEl.style.color = c; };
 function errMsg(err){const c=(err&&err.code)||'',m=(err&&err.message)||'';
-  if(c.includes('permission-denied'))return 'permissão negada — libere a coleção "'+COL+'" nas regras do Firestore';
+  if(c.includes('resource-exhausted')||/quota/i.test(m))return 'cota diária do Firebase esgotada — os lançamentos ficam guardados neste aparelho e sobem sozinhos quando a cota zerar (~05h)';
+  if(c.includes('permission-denied'))return 'permissão negada — libere a coleção "'+COL+'" nas regras do Firestore ou recarregue a página (versão antiga)';
   if(c.includes('unavailable')||c.includes('deadline'))return 'sem conexão (rede bloqueando o Firebase?)';
   if(/size|exceed|too large/i.test(m))return 'foto grande demais';
   return 'erro: '+(c||m||'desconhecido');}
@@ -2375,11 +2386,13 @@ async function flush(){
     for(const id of ids){
       const t = DB.tasks.find(x=>x.id===id); if(!t) continue;
       let data = {...t};
+      if(data._pctLanc!==undefined) data.pct=data._pctLanc; delete data._pctLanc; delete data._auto; // automático NR-13 não é gravado
       if(JSON.stringify(data).length > MAX_DOC) data.foto = null;
       if(Array.isArray(data.fotos)){ data.fotos=[...data.fotos]; while(data.fotos.length && JSON.stringify(data).length > MAX_DOC) data.fotos.pop(); }
-      jobs.push(setDoc(doc(db, COL, id), {...data, _syncAt: serverTimestamp()}));
+      jobs.push(setDoc(doc(db, COL, id), {...data, _v: APP_VER, _syncAt: serverTimestamp()}));
     }
     await Promise.all(jobs);
+    window.__invDone && window.__invDone(ids);
     setStatus('sincronizado', '#5bb947');
   }catch(err){ console.error(err); window.__invRequeue(ids); setStatus(errMsg(err), '#d64545'); }
 }
@@ -2394,13 +2407,13 @@ try{
       const snap = await getDocs(collection(db, c)); const ids = snap.docs.map(d=>d.id);
       for (let i=0;i<ids.length;i+=400){ const b=writeBatch(db); ids.slice(i,i+400).forEach(id=>b.delete(doc(db,c,id))); await b.commit(); msg(`Apagando ${c===COL?'atividades':'fotos'}... ${Math.min(i+400,ids.length)}/${ids.length}`); }
     }
-    for (let i=0;i<novas.length;i+=400){ const b=writeBatch(db); novas.slice(i,i+400).forEach(t=>b.set(doc(db,COL,t.id),{...t,_syncAt:serverTimestamp()})); await b.commit(); msg(`Enviando novas... ${Math.min(i+400,novas.length)}/${novas.length}`); }
+    for (let i=0;i<novas.length;i+=400){ const b=writeBatch(db); novas.slice(i,i+400).forEach(t=>b.set(doc(db,COL,t.id),{...t,_v:APP_VER,_syncAt:serverTimestamp()})); await b.commit(); msg(`Enviando novas... ${Math.min(i+400,novas.length)}/${novas.length}`); }
     setStatus('sincronizado', '#5bb947');
   };
   window.__fbDelete = id => { if(ready) deleteDoc(doc(db, COL, id)).catch(e=>setStatus(errMsg(e), '#d64545')); };
   // marca de exclusão: impede que a atividade volte pela planilha/sincronização em qualquer navegador
   window.__fbTomb = (id, key, n=0) => { if(!ready){ if(n<40) setTimeout(()=>window.__fbTomb(id,key,n+1), 3000); return; }
-    setDoc(doc(db, COL, 'x_'+id), {id:'x_'+id, key, excluida:true, _syncAt: serverTimestamp()}).catch(e=>setStatus(errMsg(e), '#d64545')); };
+    setDoc(doc(db, COL, 'x_'+id), {id:'x_'+id, key, excluida:true, _v: APP_VER, _syncAt: serverTimestamp()}).catch(e=>setStatus(errMsg(e), '#d64545')); };
   statusEl.onclick = () => { if(ready){ window.__invRequeue(window.__invGet().tasks.map(t=>t.id)); flush(); } else location.reload(); };
   setTimeout(()=>{ if(!ready) setStatus('sem resposta após 12 s — trabalhando só neste navegador', '#e0a100'); }, 12000);
 
