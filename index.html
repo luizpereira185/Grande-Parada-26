@@ -196,6 +196,7 @@ body.modo-ver .acSubAdd,body.modo-ver [data-acsubdel]{display:none!important}
 .ceRow select{width:100%}
 .ceTabH{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .ceTabWrap{overflow:auto}
+#ceTab .cePecaTd input{width:84px;font-size:11px;padding:3px 5px}#ceTab .cePecaTd b{font-size:11px}
 .grid2>.panel{min-width:0}
 @media(min-width:900px){#tabPainel .grid2{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}}
 #ceTab td,#ceTab th{padding:6px 5px}
@@ -398,7 +399,8 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
       <div id="cePgForm" hidden>
         <h3 id="ceFormT" style="margin:4px 0 8px;font-size:14px">Registrar item enviado para conserto</h3>
 <div class="acForm ceForm">
-          <label class="w">Item / peça *<input id="ceItem" placeholder="Ex.: Redutor do moinho de bolas"></label>
+          <label class="w">Atividade / item *<input id="ceItem" placeholder="Ex.: Revisão do moinho de bolas"></label>
+          <label class="w">Peça que foi para fora<input id="cePeca" list="cePecaList" placeholder="Ex.: redutor, mancal, eixo, motor"><datalist id="cePecaList"></datalist></label>
           <label>Equipamento / TAG<input id="ceEquip" placeholder="TAG"></label>
           <label>Área<input id="ceArea" list="areasList" placeholder="Área"></label>
           <label>Fornecedor *<input id="ceForn" list="ceFornList" placeholder="Empresa"><datalist id="ceFornList"></datalist></label>
@@ -1059,18 +1061,31 @@ function filtText(){
 /* ===================== painel ===================== */
 // quem ajudou/atrapalhou o card: % lançado × previsto até o fim do período, em pontos do card
 function fmtHH(v){return (Math.round(v*10)/10).toLocaleString('pt-BR',{maximumFractionDigits:1})+' h'}
+let COMP_TIPO='perf',COMP_AREA=''; // tipo listado no quadro "Quem compensou" (padrão: só Performance)
+const COMP_OP={perf:'Performance',mand:'Mandatório (sem NR-13)',nr13:'NR-13 (ITI)','':'Todos os tipos'};
+const compPassa=t=>COMP_TIPO==='perf'?tipoCls(t.tipo)==='perf':COMP_TIPO==='mand'?tipoCls(t.tipo)==='mand'&&!isITI(t):COMP_TIPO==='nr13'?isITI(t):true;
 function renderComp(tk){
   const el=$('#compList');if(!el)return;tk=comData(tk);
   if(!tk.length){$('#compSum').textContent='🔍 Quem compensou · adiantadas × devendo';el.innerHTML='<div class="muted" style="margin-top:8px">Sem atividades no filtro.</div>';return}
   const T=endOf(diaMeta()),m=metaSel(tk),n=tk.length,nm=selDias().length>0,pts=x=>nm?(m>0.0001?x/n/m*100:0):x/n;
-  const L=tk.map(t=>{const prev=frac(t,T)*100,p=+t.pct||0;return {t,prev,p,s:p-prev}});
+  const areasC=uniq(tk.filter(compPassa).map(t=>t.area).filter(Boolean)).sort();if(COMP_AREA&&!areasC.includes(COMP_AREA))COMP_AREA='';
+  const LA=tk.filter(compPassa).map(t=>{const prev=frac(t,T)*100,p=+t.pct||0;return {t,prev,p,s:p-prev}});
+  const L=LA.filter(x=>!COMP_AREA||x.t.area===COMP_AREA);
+  // resumo por área: quanto cada área adiantou × ficou devendo
+  const porArea=areasC.map(a=>{const xs=LA.filter(x=>x.t.area===a),ad_=xs.filter(x=>x.s>0.5),dv_=xs.filter(x=>x.s<-0.5);
+    return {a,na:ad_.length,sa:ad_.reduce((q,x)=>q+x.s,0),nd:dv_.length,sd:dv_.reduce((q,x)=>q+x.s,0),venc:dv_.filter(x=>stAtv(x.t).k==='late').length}}).filter(r=>r.na||r.nd);
   const ad=L.filter(x=>x.s>0.5).sort((a,b)=>b.s-a.s),dv=L.filter(x=>x.s<-0.5).sort((a,b)=>a.s-b.s);
   const sa=ad.reduce((a,x)=>a+x.s,0),sd=dv.reduce((a,x)=>a+x.s,0);
-  $('#compSum').textContent=`🔍 Quem compensou até ${rotMeta()} · ${ad.length} adiantada(s) +${pts(sa).toFixed(1)} pts × ${dv.length} devendo ${pts(sd).toFixed(1)} pts`;
+  $('#compSum').textContent=`🔍 Quem compensou até ${rotMeta()} · ${COMP_OP[COMP_TIPO]}${COMP_AREA?' · '+COMP_AREA:''} · ${ad.length} adiantada(s) +${pts(sa).toFixed(1)} pts × ${dv.length} devendo ${pts(sd).toFixed(1)} pts`;
   const tb=(arr,cor)=>arr.length?`<table><tr><th>Atividade</th><th>Líder · área</th><th class="n">Previsto</th><th class="n">Lançado</th><th class="n">No card</th></tr>${arr.slice(0,40).map(x=>`<tr><td>${esc(x.t.name)}${stAtv(x.t).k==='late'?' <span style="color:var(--red);font-weight:700">· vencida</span>':''}</td><td>${esc(x.t.lider||'—')} · ${esc(x.t.area||'—')}</td><td class="n">${x.prev.toFixed(0)}%</td><td class="n">${x.p.toFixed(0)}%</td><td class="n" style="color:${cor};font-weight:700">${x.s>0?'+':''}${pts(x.s).toFixed(1)}</td></tr>`).join('')}</table>${arr.length>40?`<div class="muted">… e mais ${arr.length-40}</div>`:''}`:'<div class="muted">Nenhuma.</div>';
-  el.innerHTML=`<div class="muted" style="margin-top:6px">"No card" = quantos pontos cada atividade soma ou tira do realizado do card${nm?" (100 = meta do período)":" (pontos percentuais)"}. Adiantada = lançou mais do que o previsto até ${rotMeta()}; devendo = lançou menos.</div>
+  el.innerHTML=`<div class="enTools" style="margin:8px 0 0"><label>Mostrar <select id="compTipo">${Object.entries(COMP_OP).map(([k,v])=>`<option value="${k}"${k===COMP_TIPO?' selected':''}>${v}</option>`).join('')}</select></label>
+      <label>Área <select id="compArea"><option value="">Todas as áreas</option>${areasC.map(a=>`<option${a===COMP_AREA?' selected':''}>${esc(a)}</option>`).join('')}</select></label></div>
+    ${!COMP_AREA&&porArea.length?`<h4 style="margin:10px 0 4px">Por área — clique para ver as atividades</h4><div class="tablewrap"><table class="compArea"><tr><th>Área</th><th class="n">Adiantadas</th><th class="n">Pts</th><th class="n">Devendo</th><th class="n">Pts</th><th class="n">Vencidas</th><th class="n">Saldo</th></tr>${porArea.sort((a,b)=>(a.sa+a.sd)-(b.sa+b.sd)).map(r=>{const sl=pts(r.sa+r.sd);return `<tr data-comparea="${esc(r.a)}" style="cursor:pointer"><td><b>${esc(r.a)}</b></td><td class="n">${r.na}</td><td class="n" style="color:var(--dsm-green)">+${pts(r.sa).toFixed(1)}</td><td class="n">${r.nd}</td><td class="n" style="color:var(--red)">${pts(r.sd).toFixed(1)}</td><td class="n"${r.venc?' style="color:var(--red);font-weight:700"':''}>${r.venc}</td><td class="n" style="font-weight:700;color:${sl>=0?'var(--dsm-green)':'var(--red)'}">${sl>=0?'+':''}${sl.toFixed(1)}</td></tr>`}).join('')}</table></div>`:''}
+    <div class="muted" style="margin-top:6px">"No card" = quantos pontos cada atividade soma ou tira do realizado do card${nm?" (100 = meta do período)":" (pontos percentuais)"}. Adiantada = lançou mais do que o previsto até ${rotMeta()}; devendo = lançou menos.</div>
     <div class="compGrid"><div><h4 style="color:var(--dsm-green)">✅ Ajudaram (adiantadas)</h4>${tb(ad,'var(--dsm-green)')}</div><div><h4 style="color:var(--red)">⚠️ Ficaram devendo</h4>${tb(dv,'var(--red)')}</div></div>`;
 }
+document.addEventListener('change',e=>{if(e.target.id==='compTipo'){COMP_TIPO=e.target.value;COMP_AREA='';renderComp(filtered())}else if(e.target.id==='compArea'){COMP_AREA=e.target.value;renderComp(filtered())}});
+document.addEventListener('click',e=>{const r=e.target.closest('[data-comparea]');if(r){COMP_AREA=r.dataset.comparea;renderComp(filtered())}});
 function renderPainel(){
   try{renderCeResumo()}catch(e){console.error(e)}
   const tk=filtered(),vz=visao(tk),real=vz.r,plan=vz.m,falta=Math.round(real)>=Math.round(plan)?0:Math.max(0,plan-real),st=status(tk),rm=rotMeta();
@@ -1593,7 +1608,7 @@ function gerarReporte(){
       (c('ok').length?`\n\nTRATADAS RECENTEMENTE\n`+c('ok').sort((a,b)=>(b.data||'').localeCompare(a.data||'')).slice(0,8).map(o=>`• ${o.data?fmtDate(o.data):'—'} · ${o.local||'—'} — ${o.acao||''}`).join('\n'):'')}
   else if(TAB==='ext'){nome='Conserto externo';const A=ceCalc(),pend=CE.filter(ceAberto).sort(ceOrd);
     corpo=`Segue o status dos itens em conserto externo em ${quando}.\n\nRESUMO\n• Itens fora da planta: ${A.fora}\n• Aguardando envio: ${A.aguard}\n• Retorno atrasado: ${A.late}\n• Retornam nos próximos 7 dias: ${A.sem}\n• Em risco para a parada (retorno depois do fim da atividade/parada): ${A.risco}\n• Já retornaram / instalados: ${A.fim}`+
-      (pend.length?`\n\nPENDENTES\n`+pend.slice(0,25).map(c=>`• ${c.item}${c.equip?' ('+c.equip+')':''} — ${c.forn} — ${CE_ST[c.status][0]} — saída ${fmtDate(c.saida)} · previsão ${fmtDate(c.prev)}${ceLate(c)?' · ATRASADO':''}${ceRisco(c)?' · RISCO P/ PARADA':''}${c.serv?'\n  Serviço: '+c.serv:''}`).join('\n'):'')}
+      (pend.length?`\n\nPENDENTES\n`+pend.slice(0,25).map(c=>`• ${c.item}${c.peca?' — peça: '+c.peca:''}${c.equip?' ('+c.equip+')':''} — ${c.forn} — ${CE_ST[c.status][0]} — saída ${fmtDate(c.saida)} · previsão ${fmtDate(c.prev)}${ceLate(c)?' · ATRASADO':''}${ceRisco(c)?' · RISCO P/ PARADA':''}${c.serv?'\n  Serviço: '+c.serv:''}`).join('\n'):'')}
   else if(TAB==='acel'||TAB==='eng'){const tk=TAB==='acel'?ACEL:ENG;nome=TAB==='acel'?'Acelera Mairinque':'Engenharia de Confiabilidade';
     const fd=F.dia;F.dia='';let r;try{r=repResumo(tk)}finally{F.dia=fd}
     const and=tk.filter(t=>t.pct>0&&t.pct<100&&stAtv(t).k!=='late');
@@ -1604,7 +1619,7 @@ function gerarReporte(){
     corpo=`Segue o status da Grande Parada 26/27 em ${quando}.\n${ft}\n\nRESUMO\n${r.txt}\n\nPOR TIPO (parada inteira)\n• Mandatório: ${tp('MANDATÓRIO')} — NR-13: ${tp('NR-13')}\n• Performance: ${tp('PERFORMANCE')}\n• Andaime escopo base: ${tp('ANDAIME')} — fora do escopo: ${tp(AND_FORA)}`+
       (areas.length?`\n\nPOR ÁREA (real × meta de ${rotMeta()})\n`+areas.map(x=>`• ${x.a}: ${repPct(x.r)} × ${repPct(x.m)}${x.l?` · ${x.l} atrasada(s)`:''}`).join('\n'):'')}
   if(nome==='Grande Parada 26/27'&&CE.length){const A=ceCalc(),cr=CE.filter(c=>ceLate(c)||ceRisco(c)).sort(ceOrd);
-    corpo+=`\n\nCONSERTO EXTERNO\n• Fora da planta: ${A.fora} · aguardando envio: ${A.aguard} · retornados: ${A.fim}\n• Retorno atrasado: ${A.late} · em risco p/ a parada: ${A.risco}`+(cr.length?'\n'+cr.slice(0,10).map(c=>`• ${c.item} — ${c.forn} — previsão ${fmtDate(c.prev)}${ceLate(c)?' · ATRASADO':''}${ceRisco(c)?' · RISCO P/ PARADA':''}`).join('\n'):'')}
+    corpo+=`\n\nCONSERTO EXTERNO\n• Fora da planta: ${A.fora} · aguardando envio: ${A.aguard} · retornados: ${A.fim}\n• Retorno atrasado: ${A.late} · em risco p/ a parada: ${A.risco}`+(cr.length?'\n'+cr.slice(0,10).map(c=>`• ${c.item}${c.peca?' ('+c.peca+')':''} — ${c.forn} — previsão ${fmtDate(c.prev)}${ceLate(c)?' · ATRASADO':''}${ceRisco(c)?' · RISCO P/ PARADA':''}`).join('\n'):'')}
   const ass=`Reporte ${nome} - ${fmtDate(todayKey())}/${agora.getFullYear()} ${pad(agora.getHours())}h${pad(agora.getMinutes())}`;
   return {ass,txt:`${saud},\n\n${corpo}${link}\n\nAtenciosamente,\nPlanejamento e Controle de Manutenção · Mairinque`,nome};
 }
@@ -1876,15 +1891,17 @@ function renderCeResumo(){const el=$('#ceTab');if(!el)return;
   const A=ceCalc(),ed=modoEdicao();
   if(!$('#ceSt').innerHTML)$('#ceSt').innerHTML=Object.entries(CE_ST).map(([k,v])=>`<option value="${k}"${k==='forn'?' selected':''}>${v[0]}</option>`).join('');
   $('#ceFornList').innerHTML=uniq(CE.map(c=>c.forn)).map(f=>`<option value="${esc(f)}">`).join('');
+  $('#cePecaList').innerHTML=uniq(['REDUTOR','MANCAL','EIXO','MOTOR','ROLAMENTO','ACOPLAMENTO','POLIA','ENGRENAGEM','BOMBA','VÁLVULA','HÉLICE / HELICOIDE','CILINDRO',...CE.map(c=>c.peca).filter(Boolean)]).map(f=>`<option value="${esc(f)}">`).join('');
   if(!$('#ceAtivList').childElementCount)$('#ceAtivList').innerHTML=uniq(DB.tasks.map(t=>t.name)).map(n=>`<option value="${esc(n)}">`).join('');
   $('#ceTabSub').innerHTML=CE.length?`<b>${A.fora}</b> fora da planta · <b style="color:${A.late?'var(--red)':'inherit'}">${A.late}</b> retorno atrasado · <b style="color:${A.risco?'var(--red)':'inherit'}">${A.risco}</b> em risco p/ a parada · <b>${A.sem}</b> voltam em 7 dias · <b>${A.aguard}</b> aguardando envio · <b>${A.fim}</b> retornados`:'Peças e equipamentos fora da planta (usinagem, recuperação, rebobinagem…). Para incluir, clique em 🚚 na atividade ou em ➕ Registrar item.';
   const f=$('#ceFSt').value,q=norm($('#ceBusca').value||'');
   const L=CE.filter(c=>f==='pend'?ceAberto(c):f==='late'?ceLate(c):f==='risco'?ceRisco(c):f==='fim'?!ceAberto(c):true)
-    .filter(c=>!q||norm([c.item,c.equip,c.forn,c.serv,c.area,c.ativ,c.doc,c.resp].join(' ')).includes(q)).sort(ceOrd);
+    .filter(c=>!q||norm([c.item,c.peca,c.equip,c.forn,c.serv,c.area,c.ativ,c.doc,c.resp].join(' ')).includes(q)).sort(ceOrd);
   const np=Math.max(1,Math.ceil(L.length/CE_POR_PAG));cePage=Math.min(Math.max(1,cePage),np);
   const P=L.slice((cePage-1)*CE_POR_PAG,cePage*CE_POR_PAG);
-  el.innerHTML=P.length?`<tr><th>Atividade / item</th><th>Status</th><th>Fornecedor · serviço</th><th>Ida → retorno</th>${ed?'<th></th>':''}</tr>`+P.map(c=>{const st=CE_ST[c.status]||CE_ST.forn,lt=ceLate(c),rk=ceRisco(c);
+  el.innerHTML=P.length?`<tr><th>Atividade / item</th><th>Peça</th><th>Status</th><th>Fornecedor · serviço</th><th>Ida → retorno</th>${ed?'<th></th>':''}</tr>`+P.map(c=>{const st=CE_ST[c.status]||CE_ST.forn,lt=ceLate(c),rk=ceRisco(c);
     return `<tr><td><b title="${esc(c.item)}">${esc(c.item)}</b>${c.equip?`<div class="mu">${esc(c.equip)}</div>`:''}${c.obs?`<div class="mu">📝 ${esc(c.obs)}</div>`:''}${lt||rk?`<div class="al">${lt?'⏰ atrasado':''}${lt&&rk?' · ':''}${rk?'⚠️ risco p/ parada':''}</div>`:''}</td>
+      <td class="cePecaTd">${ed?`<input data-cepeca="${c.id}" list="cePecaList" value="${esc(c.peca||'')}" placeholder="peça…" aria-label="Peça">`:`<b>${esc(c.peca||'—')}</b>`}</td>
       <td>${ed?`<select data-cest="${c.id}" aria-label="Status">${Object.entries(CE_ST).map(([k,v])=>`<option value="${k}"${k===c.status?' selected':''}>${v[0]}</option>`).join('')}</select>`:`<span class="stp" style="background:${st[1]}">${st[0]}</span>`}</td>
       <td><b>${esc(c.forn||'—')}</b>${c.serv?`<div class="mu">${esc(c.serv)}</div>`:''}</td>
       <td style="white-space:nowrap">${c.saida?fmtDate(c.saida):'—'} → <span${lt?' class="al"':''}>${c.ret?`✅ ${fmtDate(c.ret)}`:c.prev?fmtDate(c.prev):'—'}</span>${!c.ret&&c.prev?'<div class="mu">previsão</div>':''}</td>
@@ -1895,7 +1912,7 @@ function renderCeResumo(){const el=$('#ceTab');if(!el)return;
 document.querySelectorAll('[data-cepg]').forEach(b=>b.onclick=()=>{if(b.dataset.cepg==='lista')ceLimpa();cePill(b.dataset.cepg)});
 $('#cePag').addEventListener('click',e=>{const b=e.target.closest('[data-cep]');if(!b||b.disabled)return;cePage=+b.dataset.cep;renderCeResumo()});
 function ceTagAtv(t){if(!CE.length)return '';const L=CE.filter(c=>ceAberto(c)&&c.ativ&&norm(c.ativ)===norm(t.name));if(!L.length)return '';
-  const lt=L.some(ceLate),c=L[0];return `<span class="tag ceTag${lt?' late':''}" title="${esc(L.map(x=>x.item+' — '+x.forn).join(' | '))}">🚚 ${L.length>1?L.length+' itens em':''} conserto · ${c.forn?esc(c.forn):'aguardando envio'}${c.prev?' · volta '+fmtDate(c.prev):''}</span>`}
+  const lt=L.some(ceLate),c=L[0];return `<span class="tag ceTag${lt?' late':''}" title="${esc(L.map(x=>(x.peca||x.item)+' — '+(x.forn||'a definir')).join(' | '))}">🚚 ${L.length>1?L.length+' itens em':''} conserto${c.peca?' · '+esc(c.peca):''} · ${c.forn?esc(c.forn):'aguardando envio'}${c.prev?' · volta '+fmtDate(c.prev):''}</span>`}
 function ceToast(msg){let el=document.getElementById('ceToast');if(!el){el=document.createElement('div');el.id='ceToast';document.body.appendChild(el)}
   el.innerHTML=msg;el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),3500)}
 function ceDaAtividade(id){const t=DB.tasks.find(x=>x.id===id);if(!t)return;
@@ -1905,10 +1922,10 @@ function ceDaAtividade(id){const t=DB.tasks.find(x=>x.id===id);if(!t)return;
   CE.push({id:cid,item:t.name,equip:t.equip||'',area:t.area||'',forn:'',serv:'',saida:todayKey(),prev:'',ret:'',status:'aguard',ativ:t.name,resp:t.lider||'',doc:t.ordem?'Ordem '+t.ordem:'',obs:'',upd:now,updBy:by,criado:now});
   ceChange(cid);if(TAB==='ativ')renderList();
   ceToast(`🚚 <b>${esc(t.name)}</b> foi para o conserto externo.<br><span style="opacity:.8">Complete fornecedor e previsão de retorno no quadro do Painel (✏️).</span>`)}
-function ceLimpa(){ceEdit=null;['ceItem','ceEquip','ceArea','ceForn','ceServ','ceSaida','cePrev','ceRet','ceAtiv','ceResp','ceDoc','ceObs'].forEach(k=>$('#'+k).value='');$('#ceSt').value='forn';
+function ceLimpa(){ceEdit=null;['ceItem','cePeca','ceEquip','ceArea','ceForn','ceServ','ceSaida','cePrev','ceRet','ceAtiv','ceResp','ceDoc','ceObs'].forEach(k=>$('#'+k).value='');$('#ceSt').value='forn';
   $('#ceAdd').textContent='Registrar';$('#ceFormT').textContent='Registrar item enviado para conserto';$('#ceCancel').hidden=true}
 $('#ceAdd').onclick=()=>{
-  const v=k=>clean($('#'+k).value);const o={item:v('ceItem'),equip:v('ceEquip').toUpperCase(),area:v('ceArea').toUpperCase(),forn:v('ceForn').toUpperCase(),serv:v('ceServ'),
+  const v=k=>clean($('#'+k).value);const o={item:v('ceItem'),peca:v('cePeca').toUpperCase(),equip:v('ceEquip').toUpperCase(),area:v('ceArea').toUpperCase(),forn:v('ceForn').toUpperCase(),serv:v('ceServ'),
     saida:$('#ceSaida').value,prev:$('#cePrev').value,ret:$('#ceRet').value,status:$('#ceSt').value||'forn',ativ:v('ceAtiv'),resp:v('ceResp').toUpperCase(),doc:v('ceDoc'),obs:v('ceObs')};
   if(!o.item||!o.saida){alert('Preencha o item e a data de saída.');return}
   if(o.status!=='aguard'&&(!o.forn||!o.prev)){alert('Para status diferente de "Aguardando envio", preencha fornecedor e previsão de retorno.');return}
@@ -1921,11 +1938,11 @@ $('#ceAdd').onclick=()=>{
 };
 $('#ceCancel').onclick=()=>{ceLimpa();cePill('lista')};
 $('#ceFSt').onchange=()=>{cePage=1;renderCeResumo()};$('#ceBusca').oninput=()=>{cePage=1;renderCeResumo()};
-$('#ceTab').addEventListener('change',e=>{const s=e.target.closest('[data-cest]');if(!s)return;const c=CE.find(x=>x.id===s.dataset.cest);if(!c)return;
+$('#ceTab').addEventListener('change',e=>{const pc=e.target.closest('[data-cepeca]');if(pc){const c=CE.find(x=>x.id===pc.dataset.cepeca);if(c){c.peca=clean(pc.value).toUpperCase();c.upd=Date.now();setTimeout(()=>ceChange(c.id),0)}return}const s=e.target.closest('[data-cest]');if(!s)return;const c=CE.find(x=>x.id===s.dataset.cest);if(!c)return;
   c.status=s.value;if((c.status==='ret'||c.status==='inst')&&!c.ret)c.ret=todayKey();if(ceAberto(c))c.ret='';c.upd=Date.now();c.updBy=localStorage.getItem(WHO_KEY)||'';ceChange(c.id)});
 $('#ceTab').addEventListener('click',e=>{
   const ed=e.target.closest('[data-ceedit]');if(ed){const c=CE.find(x=>x.id===ed.dataset.ceedit);if(!c)return;ceEdit=c.id;
-    const m={ceItem:'item',ceEquip:'equip',ceArea:'area',ceForn:'forn',ceServ:'serv',ceSaida:'saida',cePrev:'prev',ceRet:'ret',ceSt:'status',ceAtiv:'ativ',ceResp:'resp',ceDoc:'doc',ceObs:'obs'};
+    const m={ceItem:'item',cePeca:'peca',ceEquip:'equip',ceArea:'area',ceForn:'forn',ceServ:'serv',ceSaida:'saida',cePrev:'prev',ceRet:'ret',ceSt:'status',ceAtiv:'ativ',ceResp:'resp',ceDoc:'doc',ceObs:'obs'};
     for(const [k,f] of Object.entries(m))$('#'+k).value=c[f]||'';
     $('#ceAdd').textContent='Salvar alteração';$('#ceFormT').textContent='Editar item';$('#ceCancel').hidden=false;cePill('form');$('#cePgForm').scrollIntoView({behavior:'smooth',block:'center'});return}
   const dl=e.target.closest('[data-cedel]');if(dl){const c=CE.find(x=>x.id===dl.dataset.cedel);if(!c)return;
