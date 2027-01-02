@@ -1588,8 +1588,8 @@ function setTab(t){TAB=t;
   $('#tabPainel').hidden=t!=='painel';$('#tabAtiv').hidden=t!=='ativ';$('#tabCfg').hidden=t!=='cfg';$('#tabAcel').hidden=t!=='acel';$('#tabShe').hidden=t!=='she';$('#tabEng').hidden=t!=='eng';
   $('#filters').hidden=t==='cfg'||t==='acel'||t==='she'||t==='eng'||t==='ext';
   document.body.classList.toggle('modo-trem',t==='acel');document.body.classList.toggle('modo-seg',t==='she');document.body.classList.toggle('modo-eng',t==='eng');
-  {const n=$('#subInfo').childNodes[0];if(n&&n.nodeType===3)n.textContent=t==='acel'?'Programa Acelera · Mairinque':t==='eng'?'Engenharia de Confiabilidade · Mairinque':t==='ext'?'Conserto externo · Mairinque':t==='she'?'Segurança · Mairinque':'Grande Parada 26/27 · Mairinque'}
-  $('#hTitulo').textContent=t==='acel'?'Acelera Mairinque · Acompanhamento de Atividades':t==='eng'?'Engenharia de Confiabilidade · Acompanhamento de Atividades':t==='ext'?'Conserto externo · Peças e equipamentos fora da planta':t==='she'?'Segurança · Ocorrências de SHE':'Grande Parada 26/27 · Acompanhamento de Atividades';
+  {const n=$('#subInfo').childNodes[0];if(n&&n.nodeType===3)n.textContent=t==='acel'?'Programa Acelera · Mairinque':t==='eng'?'Projetos Manutenção · Mairinque':t==='ext'?'Conserto externo · Mairinque':t==='she'?'Segurança · Mairinque':'Grande Parada 26/27 · Mairinque'}
+  $('#hTitulo').textContent=t==='acel'?'Acelera Mairinque · Acompanhamento de Atividades':t==='eng'?'Projetos Manutenção · Acompanhamento de Atividades':t==='ext'?'Conserto externo · Peças e equipamentos fora da planta':t==='she'?'Segurança · Ocorrências de SHE':'Grande Parada 26/27 · Acompanhamento de Atividades';
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
   renderAll();window.scrollTo({top:0});
 }
@@ -1617,7 +1617,7 @@ function gerarReporte(){
   else if(TAB==='ext'){nome='Conserto externo';const A=ceCalc(),pend=CE.filter(ceAberto).sort(ceOrd);
     corpo=`Segue o status dos itens em conserto externo em ${quando}.\n\nRESUMO\n• Itens fora da planta: ${A.fora}\n• Aguardando envio: ${A.aguard}\n• Retorno atrasado: ${A.late}\n• Retornam nos próximos 7 dias: ${A.sem}\n• Em risco para a parada (retorno depois do fim da atividade/parada): ${A.risco}\n• Já retornaram / instalados: ${A.fim}`+
       (pend.length?`\n\nPENDENTES\n`+pend.slice(0,25).map(c=>`• ${c.item}${c.peca?' — peça: '+c.peca:''}${c.equip?' ('+c.equip+')':''} — ${c.forn} — ${CE_ST[c.status][0]} — saída ${fmtDate(c.saida)} · previsão ${fmtDate(c.prev)}${ceLate(c)?' · ATRASADO':''}${ceRisco(c)?' · RISCO P/ PARADA':''}${c.serv?'\n  Serviço: '+c.serv:''}`).join('\n'):'')}
-  else if(TAB==='acel'||TAB==='eng'){const tk=TAB==='acel'?ACEL:ENG;nome=TAB==='acel'?'Acelera Mairinque':'Engenharia de Confiabilidade';
+  else if(TAB==='acel'||TAB==='eng'){const tk=TAB==='acel'?ACEL:ENG;nome=TAB==='acel'?'Acelera Mairinque':'Projetos Manutenção';
     const fd=F.dia;F.dia='';let r;try{r=repResumo(tk)}finally{F.dia=fd}
     const and=tk.filter(t=>t.pct>0&&t.pct<100&&stAtv(t).k!=='late');
     corpo=`Segue o status ${TAB==='acel'?'do':'da'} ${nome} em ${quando}.\n\nRESUMO\n${r.txt}`+(and.length?`\n\nEM ANDAMENTO\n${lista(and,15)}`:'')}
@@ -1664,7 +1664,7 @@ async function repImagens(){
   const id=TAB==='acel'?'#acChart':TAB==='eng'?'#enChart':TAB==='she'?null:'#chart';
   if(id){if(TAB==='ativ'){const v=TAB;TAB='painel';try{renderPainel()}finally{TAB=v}}
     const svg=$(id);if(!svg||!svg.querySelector('*'))return [];
-    const nome=TAB==='acel'?'Acelera Mairinque':TAB==='eng'?'Engenharia de Confiabilidade':'Grande Parada 26/27',sb=$(TAB==='acel'?'#acSub':TAB==='eng'?'#enSub':'#chartSub');
+    const nome=TAB==='acel'?'Acelera Mairinque':TAB==='eng'?'Projetos Manutenção':'Grande Parada 26/27',sb=$(TAB==='acel'?'#acSub':TAB==='eng'?'#enSub':'#chartSub');
     return [{tit:'Curva S',src:await svgParaPng(svg,1100,`Curva S — ${nome} · Planejado x Real`,sb?sb.textContent:'')}]}
   // SHE: fotos das ocorrências pendentes / mais recentes (até 4)
   return SHE.filter(o=>o.foto).sort((a,b)=>(a.status==='ok')-(b.status==='ok')||(b.data||'').localeCompare(a.data||'')).slice(0,4).map(o=>({tit:o.local||'Ocorrência',src:o.foto}))}
@@ -2041,7 +2041,7 @@ $('#enList').addEventListener('click',e=>{
     $('#enName').value=t.name;$('#enLider').value=t.lider||'';$('#enArea').value=t.area||'';$('#enIni').value=t.ini;$('#enFim').value=t.fim||'';$('#enGrupo').value=isRV(t)?t.grupo:'';
     $('#enAdd').textContent='Salvar alteração';$('#enFormT').textContent='Editar atividade';$('#enCancel').hidden=false;$('#enName').focus();return}
   const dl=e.target.closest('[data-endel]');if(dl){const t=ENG.find(x=>x.id===dl.dataset.endel);if(!t)return;
-    if(!confirm(`Excluir a atividade "${t.name}" do Engenharia de Confiabilidade?`))return;
+    if(!confirm(`Excluir a atividade "${t.name}" do Projetos Manutenção?`))return;
     ENG=ENG.filter(x=>x.id!==t.id);if(enEdit===t.id)enLimpaForm();enChange(t.id,'del')}
 });
 
