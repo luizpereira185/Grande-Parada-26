@@ -484,12 +484,12 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
 
 <!-- ================= ENGENHARIA DE CONFIABILIDADE (separado da Grande Parada) ================= -->
 <section id="tabEng" hidden>
-  <div class="acHead"><h2>🔧 Engenharia de Confiabilidade</h2><span class="muted">Curva e atividades próprias · não entram na Grande Parada</span><span class="muted" id="enStatus"></span></div>
+  <div class="acHead"><h2>🔧 Projetos Manutenção</h2><span class="muted">Curva e atividades próprias · não entram na Grande Parada</span><span class="muted" id="enStatus"></span></div>
   <div class="cards" id="enCards"></div>
   <div class="chartbox">
-    <h3>Curva S — Engenharia de Confiabilidade</h3>
+    <h3>Curva S — Projetos Manutenção</h3>
     <div class="muted" id="enSub"></div>
-    <svg id="enChart" viewBox="0 0 700 280" role="img" aria-label="Curva S Engenharia de Confiabilidade"></svg>
+    <svg id="enChart" viewBox="0 0 700 280" role="img" aria-label="Curva S Projetos Manutenção"></svg>
     <div class="legend"><span><i style="background:var(--planned)"></i>Planejado acumulado por dia</span><span><i style="background:linear-gradient(90deg,#3fae4a 33%,#e0a100 33% 66%,#d64545 66%)"></i>Real: verde em dia · amarelo abaixo do planejado · vermelho passou da data fim</span></div>
   </div>
   <div class="panel" id="enFormPanel">
@@ -506,7 +506,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
     </div>
   </div>
   <div class="panel">
-    <h2>Atividades da Engenharia de Confiabilidade</h2>
+    <h2>Atividades Projetos Manutenção</h2>
     <div class="enTools"><label>Curva e cards <select id="enProj"><option value="">Todas as atividades</option><option value="REVAMP">🏗️ Revamp Moinho de Bolas Hidrocal</option><option value="outras">Outras atividades</option></select></label>
       <button class="secondary" id="rvImport" type="button" hidden>📥 Importar cronograma Revamp (MJS Rev.2)</button></div>
     <div id="enList"></div>
