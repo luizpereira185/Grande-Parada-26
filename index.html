@@ -361,7 +361,7 @@ section:not([hidden]){animation:fadeIn .25s ease-out}
   <button type="button" class="active" data-tab="painel">📈 Painel</button>
   <button type="button" data-tab="ativ">🛠️ Atividades</button>
   <button type="button" data-tab="acel">🚂 Acelera Mairinque</button>
-  <button type="button" data-tab="eng">🔧 Engenharia de Confiabilidade</button>
+  <button type="button" data-tab="eng">🔧 Projetos Manutenção</button>
   <button type="button" data-tab="she">🦺 Ocorrências SHE</button>
   <button type="button" data-tab="cfg">⚙️ Planilha e cadastro</button>
 </nav>
@@ -1995,12 +1995,11 @@ function renderEng(){
     const PJ=$('#enProj')?$('#enProj').value:'',tk=PJ==='REVAMP'?ENG.filter(isRV):PJ==='outras'?ENG.filter(t=>!isRV(t)):ENG,real=realNow(tk),plan=metaHoje(tk),falta=Math.max(0,plan-real),st=status(tk);
     const ok=tk.filter(t=>t.pct>=100).length,late=tk.filter(t=>stAtv(t).k==='late').length;
     $('#enCards').innerHTML=`
-      <div class="card"><b>${real.toFixed(1)}%</b><span>Avanço real</span></div>
+      <div class="card${Math.round(real)>=Math.round(plan)&&plan>0?' cardOk':''}"><b>${real.toFixed(1)}%</b><span>Avanço real</span></div>
       <div class="card"><b>${plan.toFixed(1)}%</b><span>Meta até o fim de hoje</span></div>
       <div class="card"><b style="color:${falta<0.05?'var(--dsm-green)':'var(--brand)'}">${falta<0.05?'✓ batida':falta.toFixed(1)+' p.p.'}</b><span>Falta para a meta de hoje</span></div>
       <div class="card"><b>${ok}/${tk.length}</b><span>Concluídas</span></div>
-      <div class="card"><b style="color:${late?'var(--red)':'var(--brand)'}">${late}</b><span>Atrasadas (passou da data fim)</span></div>
-      <div class="card" style="border-top-color:${st.cor}"><b style="font-size:16px;color:${st.cor}">${st.label}</b><span>${st.det||'Status'}</span></div>`;
+      <div class="card"><b style="color:${late?'var(--red)':'var(--brand)'}">${late}</b><span>Atrasadas (passou da data fim)</span></div>`;
     const lu=Math.max(0,...tk.map(t=>t.upd||0));
     $('#enSub').textContent=`${tk.length} atividades · ${tk.filter(t=>t.upd).length} com lançamento${lu?` · último lançamento ${fmtDT(lu)}`:''}`;
     $('#enChart').innerHTML=tk.length?chartInner(tk):`<text x="350" y="140" text-anchor="middle" font-size="13" fill="var(--muted)">Adicione atividades para ver a curva</text>`;
