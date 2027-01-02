@@ -1102,7 +1102,7 @@ function renderPainel(){
   renderComp(tk);
   const semHH=tk.filter(t=>!(+t.hh>0)).length,hhPlan=tk.reduce((a,t)=>a+(+t.hh||0),0),hhReal=tk.reduce((a,t)=>a+(+t.hh||0)*Math.min(100,+t.pct||0)/100,0);
   $('#cards').innerHTML=`
-    <div class="card${Math.round(real)>=Math.round(plan)&&plan>0?' cardOk':''}"><b>${real.toFixed(1)}%</b><span>${vz.norm?`Realizado do previsto até ${rm}`:'Avanço real'}</span></div>
+    <div class="card${plan>0?(Math.round(real)>=Math.round(plan)?' cardOk':' cardQuase'):''}"><b>${real.toFixed(1)}%</b><span>${vz.norm?`Realizado do previsto até ${rm}`:'Avanço real'}</span></div>
     <div class="card"><b>${plan.toFixed(1)}%</b><span>${vz.norm?`Previsto até o fim de ${rm} (${vz.metaAbs.toFixed(1)}% do total)`:`Meta até o fim de ${rm}`}</span></div>
     <div class="card"><b style="color:${falta<0.05?'var(--dsm-green)':'var(--brand)'}">${falta<0.05?'✓ batida':falta.toFixed(1)+' p.p.'}</b><span>Falta para a meta de ${rm}</span></div>
     <div class="card"><b>${ok}/${tk.length}</b><span>Concluídas</span></div>
